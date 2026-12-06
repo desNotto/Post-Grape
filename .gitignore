@@ -7,3 +7,4 @@ dist/
 *.user
 .vs/
 .vscode/
+*.zip
