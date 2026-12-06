@@ -119,12 +119,15 @@ public:
     explicit LofiPanel (juce::AudioProcessorValueTreeState&);
     void paintOverChildren (juce::Graphics&) override;
     void refresh() override;
+    void resized() override;
 
 private:
     void layoutBody (juce::Rectangle<int>) override;
     LofiSwitch sw;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> swAttachment;
     Knob mix, tone, bits, rate, noise, wobble, drive;
+    PillToggle noiseGate { "NOISE GATE" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> noiseGateAttachment;
     juce::Rectangle<int> labelArea;
 };
 

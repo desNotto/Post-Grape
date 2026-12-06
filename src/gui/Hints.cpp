@@ -85,6 +85,8 @@ const std::map<juce::String, Text>& table()
         { "lofi_bits", { "Bit depth. Fewer bits = more digital noise.", "Разрядность. Меньше бит = больше цифрового шума." } },
         { "lofi_rate", { "Sample rate. Low = metallic aliasing.", "Частота дискретизации. Мало = металлический алиасинг." } },
         { "lofi_noise", { "Hiss and vinyl crackle.", "Шипение и треск винила." } },
+        { "noisegate", { "ON: the noise sounds only when the track plays. In silence there is no noise.",
+                         "ВКЛ: шум звучит только когда дорожка играет. В тишине шума нет." } },
         { "lofi_wobble", { "Slow pitch drift (tape wobble).", "Медленное плавание тона (детонация плёнки)." } },
         { "lofi_drive", { "Soft saturation. The level is compensated.", "Мягкая сатурация. Уровень компенсируется." } },
 

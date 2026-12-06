@@ -134,7 +134,8 @@ Use the LOFI switch to turn the effect on and off in a song (with automation).
 | TONE | 300 Hz – 6 kHz | Center of the band-pass filter. Low value = dark, "telephone" sound. High value = brighter sound. |
 | BITS | 4 – 16 bit | Bit depth. Fewer bits = more digital noise and distortion. |
 | RATE | 2 – 48 kHz | Sample rate of the sample-and-hold. Low value = more aliasing (metallic sound). |
-| NOISE | 0 – 100 % | Level of the hiss and vinyl crackle. |
+| NOISE | 0 – 100 % | Level of the hiss and vinyl crackle. The scale is in dB: 15 % = hiss at −71 dBFS, 30 % = −65 dBFS, 100 % = −40 dBFS. |
+| NOISE GATE | ON / OFF | ON (default): the noise sounds only when the track has signal. When the track is silent, there is no noise (the noise stops approx. 1 s after the signal). OFF: constant noise, also in silence. |
 | WOBBLE | 0 – 100 % | Slow pitch drift (tape wow and flutter). Uses a delay of 0 to 4 ms. At 0 %, there is no delay. |
 | DRIVE | 0 … +24 dB | Soft saturation before the filter. The level is compensated. |
 
@@ -373,7 +374,8 @@ Mono-Maker убирает сигнал Side ниже частоты кроссо
 | TONE | 300 Гц – 6 кГц | Центр полосового фильтра. Малое значение = тёмный «телефонный» звук. Большое значение = более яркий звук. |
 | BITS | 4 – 16 бит | Разрядность. Меньше бит = больше цифрового шума и искажений. |
 | RATE | 2 – 48 кГц | Частота дискретизации sample-and-hold. Малое значение = больше алиасинга (металлический звук). |
-| NOISE | 0 – 100 % | Уровень шипения и треска винила. |
+| NOISE | 0 – 100 % | Уровень шипения и треска винила. Шкала в дБ: 15 % = шипение −71 dBFS, 30 % = −65 dBFS, 100 % = −40 dBFS. |
+| NOISE GATE | ON / OFF | ON (по умолчанию): шум звучит только когда на дорожке есть сигнал. Когда дорожка молчит, шума нет (шум затихает примерно через 1 с после сигнала). OFF: постоянный шум, также в тишине. |
 | WOBBLE | 0 – 100 % | Медленное «плавание» высоты тона (детонация плёнки). Использует задержку от 0 до 4 мс. При 0 % задержки нет. |
 | DRIVE | 0 … +24 дБ | Мягкая сатурация перед фильтром. Уровень компенсируется. |
 

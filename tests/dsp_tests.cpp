@@ -464,6 +464,39 @@ int main()
         }
     }
 
+    // ---- Lofi noise (v1.1.3): level scale and NOISE GATE ----
+    {
+        auto run = [&] (bool gateOn, double nz, double& rmsAfterDb, double& gateDuring) {
+            Lofi l;
+            LofiSettings st; st.active = true; st.noise = nz; st.noiseGate = gateOn;
+            l.setSettings (st);
+            l.prepare (fs, 512);
+            const int n = (int) fs * 8;
+            std::vector<double> L ((size_t) n, 0.0), R ((size_t) n, 0.0);
+            for (int i = 0; i < (int) fs * 2; ++i) // 2 s guitar-like tone, then silence
+                L[(size_t) i] = R[(size_t) i] = 0.25 * std::sin (2 * kPi * 110.0 * i / fs);
+            gateDuring = 0.0;
+            for (int p = 0; p < n; p += 512)
+            {
+                l.process (L.data() + p, R.data() + p, std::min (512, n - p));
+                if (p > (int) fs && p < (int) fs * 2 - 512)
+                    gateDuring = std::max (gateDuring, l.noiseGateValue());
+            }
+            double sum = 0.0;
+            const int from = (int) fs * 4; // 2 s after the end of the tone
+            for (int i = from; i < n; ++i) sum += L[(size_t) i] * L[(size_t) i];
+            rmsAfterDb = gainToDb (std::sqrt (sum / (n - from)));
+        };
+        double rms, g;
+        run (false, 0.3, rms, g);
+        check (rms > -68.0 && rms < -62.0, "Lofi NOISE 30%, gate OFF: hiss RMS in silence (dBFS)", rms);
+        run (true, 0.3, rms, g);
+        check (rms < -100.0, "Lofi NOISE 30%, gate ON: no noise 2 s after the signal (dBFS)", rms);
+        check (g > 0.99, "Lofi NOISE gate ON: gate open while the guitar plays", g);
+        run (true, 1.0, rms, g);
+        check (rms < -100.0, "Lofi NOISE 100%, gate ON: no noise 2 s after the signal (dBFS)", rms);
+    }
+
     std::printf ("\n%s: %d failure(s)\n", failures == 0 ? "ALL PASS" : "FAILED", failures);
     return failures == 0 ? 0 : 1;
 }

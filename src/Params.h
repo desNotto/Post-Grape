@@ -31,7 +31,7 @@ private:
     std::atomic<float> *wWidth, *wAir, *wCut;
     std::atomic<float> *mFreq, *mWidth;
     std::atomic<float> *pPan, *pSpread;
-    std::atomic<float> *lActive, *lTone, *lBits, *lRate, *lNoise, *lWobble, *lDrive, *lMix;
+    std::atomic<float> *lActive, *lTone, *lBits, *lRate, *lNoise, *lWobble, *lDrive, *lMix, *lNoiseGate;
     std::atomic<float> *limGain, *limClip, *limCeil, *limRel, *limAdapt, *limOut, *limLook, *limOs;
     std::atomic<float> *agSpeed, *agRange, *agTrim, *agDetect, *agHold;
 };

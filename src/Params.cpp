@@ -149,6 +149,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     lofi->addChild (fl ("lofi_wobble", "Lofi Wobble", Range (0.0f, 100.0f), 20.0f, fmtPct));
     lofi->addChild (fl ("lofi_drive", "Lofi Drive", Range (0.0f, 24.0f), 6.0f, fmtDb));
     lofi->addChild (fl ("lofi_mix", "Lofi Mix", Range (0.0f, 100.0f), 100.0f, fmtPct));
+    lofi->addChild (sw ("lofi_noise_gate", "Lofi Noise Gate", true));
     layout.add (std::move (lofi));
 
     // ---- 7. Bus Limiter ----
@@ -197,7 +198,7 @@ Reader::Reader (juce::AudioProcessorValueTreeState& apvts) : state (apvts)
     mFreq = p ("mono_freq"); mWidth = p ("mono_width");
     pPan = p ("pan_pan"); pSpread = p ("pan_spread");
     lActive = p ("lofi_active"); lTone = p ("lofi_tone"); lBits = p ("lofi_bits"); lRate = p ("lofi_rate");
-    lNoise = p ("lofi_noise"); lWobble = p ("lofi_wobble"); lDrive = p ("lofi_drive"); lMix = p ("lofi_mix");
+    lNoise = p ("lofi_noise"); lWobble = p ("lofi_wobble"); lDrive = p ("lofi_drive"); lMix = p ("lofi_mix"); lNoiseGate = p ("lofi_noise_gate");
     limGain = p ("lim_gain"); limClip = p ("lim_clip"); limCeil = p ("lim_ceiling"); limRel = p ("lim_release");
     limAdapt = p ("lim_adapt"); limOut = p ("lim_out"); limLook = p ("lim_look"); limOs = p ("lim_os");
     agSpeed = p ("ag_speed"); agRange = p ("ag_range"); agTrim = p ("ag_trim"); agDetect = p ("ag_detect"); agHold = p ("ag_hold");
@@ -259,6 +260,7 @@ void Reader::read (EngineSettings& s) const noexcept
     s.lofi.wobble = v (lWobble) * 0.01;
     s.lofi.driveDb = v (lDrive);
     s.lofi.mix = v (lMix) * 0.01;
+    s.lofi.noiseGate = v (lNoiseGate) > 0.5;
 
     s.lim.inGainDb = v (limGain);
     s.lim.clip = v (limClip) * 0.01;

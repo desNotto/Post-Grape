@@ -338,9 +338,23 @@ LofiPanel::LofiPanel (juce::AudioProcessorValueTreeState& s)
     setHint (sw, "lofisw", "LOFI");
     for (auto* k : { &mix, &tone, &bits, &rate, &noise, &wobble, &drive })
         addBody (*k);
+    addBody (noiseGate);
+    noiseGateAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (s, "lofi_noise_gate", noiseGate);
+    setHint (noiseGate, "noisegate", "NOISE GATE");
 }
 
 void LofiPanel::refresh() { ModulePanel::refresh(); }
+
+void LofiPanel::resized()
+{
+    ModulePanel::resized();
+    // NOISE GATE toggle in the header, after the title.
+    noiseGate.setZ (z);
+    const float titleW = textWidth (font (13.0f * z, Weight::Black).withExtraKerningFactor (0.12f), "LOFI");
+    const int h = juce::roundToInt (20.0f * z);
+    noiseGate.setBounds (juce::roundToInt (54.0f * z + titleW + 14.0f * z), juce::roundToInt ((9.0f + 14.0f) * z) - h / 2,
+                         noiseGate.preferredWidth(), h);
+}
 
 void LofiPanel::layoutBody (juce::Rectangle<int> b)
 {

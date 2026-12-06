@@ -3,6 +3,12 @@
 // Wobble -> Drive -> Tone (band-pass) -> Rate (sample and hold) -> Bits -> Noise -> Mix.
 // Wobble uses a modulated delay with a minimum delay of 0 samples.
 // When Wobble is 0, the module adds no delay.
+//
+// Noise (hiss + vinyl crackle), v1.1.3:
+// - Level in dB (perceptually even): hiss RMS = -76 + 36 * NOISE dBFS
+//   (15 % = -71 dB, 30 % = -65 dB, 100 % = -40 dB). Crackle: 12 * NOISE^2 clicks per second.
+// - NOISE GATE (default on): the noise follows the input signal. When the track is
+//   silent, there is no noise. Thus the noise is heard only where the guitar plays.
 #pragma once
 
 #include "Svf.h"
@@ -19,6 +25,7 @@ struct LofiSettings
     double wobble = 0.2;     // 0..1
     double driveDb = 6.0;    // 0..24
     double mix = 1.0;        // 0..1
+    bool noiseGate = true;   // noise only when the input has signal
 };
 
 class Lofi : public Module
@@ -42,6 +49,14 @@ public:
         drive.reset (st.driveDb);
         mix.reset (st.mix);
         updateTone();
+
+        // Hiss: one-pole low-pass of white noise. Normalise its RMS to 1.
+        hissA = std::exp (-2.0 * kPi * 3500.0 / fs);
+        hissNorm = 1.0 / (std::sqrt (1.0 / 3.0) * std::sqrt ((1.0 - hissA) / (1.0 + hissA)));
+        crackA = std::exp (-2.0 * kPi * 900.0 / fs);
+        envRel = std::exp (-1.0 / (0.12 * fs));
+        gateAtt = std::exp (-1.0 / (0.003 * fs));
+        gateRel = std::exp (-1.0 / (0.25 * fs));
 
         delaySize = 1;
         while (delaySize < (int) (fs * kMaxWobbleMs * 0.001) + 8)
@@ -67,7 +82,18 @@ public:
         hiss[0] = hiss[1] = 0.0;
         crackle[0] = crackle[1] = 0.0;
         lfo1 = 0.0; lfo2 = 0.0;
+        env = 0.0;
+        gate = 0.0;
     }
+
+    // Noise gate threshold: closed below -55 dBFS, fully open above -35 dBFS (input peak).
+    static constexpr double kGateLowDb = -55.0, kGateHighDb = -35.0;
+
+    // Hiss RMS (linear) for a NOISE value 0..1.
+    static double hissLevel (double nz) noexcept { return nz > 0.001 ? dbToGain (-76.0 + 36.0 * nz) : 0.0; }
+
+    // Gate value 0..1 (for tests and meters).
+    double noiseGateValue() const noexcept { return st.noiseGate ? gate : 1.0; }
 
     bool isSilent() const noexcept { return engage.value() <= 0.0 && ! engage.isActive(); }
 
@@ -92,8 +118,6 @@ public:
 
         const double lfoInc1 = 0.55 / fs, lfoInc2 = 5.7 / fs;
         const double maxDelay = fs * kMaxWobbleMs * 0.001;
-        const double hissA = std::exp (-2.0 * kPi * 3500.0 / fs);
-        const double crackA = std::exp (-2.0 * kPi * 900.0 / fs);
 
         for (int i = 0; i < n; ++i)
         {
@@ -111,6 +135,24 @@ public:
 
             const double dryIn[2] = { L[i], R[i] };
             writeDelay (dryIn[0], dryIn[1]);
+
+            // Noise gate: follow the input level (instant attack, 120 ms release).
+            double g = 1.0;
+            if (st.noiseGate)
+            {
+                const double pk = std::max (std::abs (dryIn[0]), std::abs (dryIn[1]));
+                env = pk > env ? pk : env * envRel;
+                double t = (gainToDb (env) - kGateLowDb) / (kGateHighDb - kGateLowDb);
+                t = clampv (t, 0.0, 1.0);
+                t = t * t * (3.0 - 2.0 * t);
+                gate = t + (gate - t) * (t > gate ? gateAtt : gateRel);
+                if (gate < 1.0e-5)
+                    gate = 0.0;
+                g = gate;
+            }
+            const double hissGain = hissLevel (nz) * hissNorm * g;
+            const double crackProb = 12.0 * nz * nz / fs * g;
+            const double crackAmp = dbToGain (-40.0 + 18.0 * nz);
 
             // Wobble: slow wow + small flutter. Delay range 0 .. wb * max.
             lfo1 += lfoInc1; if (lfo1 >= 1.0) lfo1 -= 1.0;
@@ -144,12 +186,12 @@ public:
 
                 x = std::round (x / step) * step;
 
-                // Noise: hiss and crackle.
+                // Noise: hiss and crackle (scaled by the gate).
                 hiss[c] = hissA * hiss[c] + (1.0 - hissA) * rnd.nextBipolar();
-                if (rnd.nextUnit() < nz * 0.0006)
-                    crackle[c] += rnd.nextBipolar() * 0.35 * nz;
+                if (rnd.nextUnit() < crackProb)
+                    crackle[c] += (rnd.nextUnit() < 0.5 ? -1.0 : 1.0) * crackAmp * (0.5 + 0.5 * rnd.nextUnit());
                 crackle[c] *= crackA;
-                x += nz * 0.05 * hiss[c] + crackle[c];
+                x += hissGain * hiss[c] + crackle[c];
 
                 const double wet = dryIn[c] + mx * (x - dryIn[c]);
                 out[c] = dryIn[c] + eg * (wet - dryIn[c]);
@@ -205,6 +247,8 @@ private:
     int delaySize = 1, wpos = 0;
     double holdPhase = 1.0, hold[2] = { 0, 0 }, hiss[2] = { 0, 0 }, crackle[2] = { 0, 0 };
     double lfo1 = 0.0, lfo2 = 0.0;
+    double hissA = 0.6, hissNorm = 3.7, crackA = 0.9;
+    double env = 0.0, gate = 0.0, envRel = 0.999, gateAtt = 0.99, gateRel = 0.999;
     Random rnd;
 };
 } // namespace pg
