@@ -68,13 +68,13 @@ Thus the low end stays tight and the attack of the pick stays open.
 
 | Control | Range | Function |
 |---------|-------|----------|
-| SPLIT | 80 – 350 Hz | Crossover frequency. The compressor operates on the frequencies below this value. |
+| SPLIT | 80 – 350 Hz | Compress frequencies below SPLIT. Raise SPLIT to include more low mids. |
 | THRESH | −48 … 0 dB | Threshold. The compressor starts to operate when the low band is louder than this level. 0 dB = almost no compression. |
 | RATIO | 1:1 – 20:1 | Amount of compression above the threshold. 1:1 = no compression. The knee is soft (6 dB). |
 | MAKEUP | 0 … +12 dB | Adds gain to the low band after the compression. |
 | ATTACK | 1 – 100 ms | Time for the compressor to start the gain reduction. A short time catches the pick attack of the low band. |
 | RELEASE | 10 – 1000 ms | Time for the compressor to stop the gain reduction. |
-| SC HPF | OFF, 20 – 300 Hz | High-pass filter in the detector (sidechain). The detector ignores the frequencies below this value. Use it when the lowest notes cause too much compression. |
+| SC HPF | 20 – 300 Hz | The compressor responds less to bass below this frequency. The filter affects only the detector. |
 | LINK | 0 – 100 % | Stereo link. 100 %: the same gain reduction on the left and right channels (the stereo image stays stable). 0 %: each channel has its own gain reduction. |
 | IN / OUT / THR | 3 s | Purple shows low-band input peaks. Pink shows compressed peaks before MAKEUP. The dashed line shows the current threshold. SC HPF changes the detector signal. |
 | GR meter | 0 – 12 dB | Shows the gain reduction of the low band. |
@@ -304,13 +304,13 @@ STEREO (розовый) обрабатывает оба канала. MID (ор�
 
 | Элемент | Диапазон | Функция |
 |---------|----------|---------|
-| SPLIT | 80 – 350 Гц | Частота кроссовера. Компрессор работает на частотах ниже этого значения. |
+| SPLIT | 80 – 350 Гц | Компрессор сжимает частоты ниже SPLIT. Чем выше SPLIT, тем шире полоса сжатия. |
 | THRESH | −48 … 0 дБ | Порог. Компрессор начинает работать, когда низкая полоса громче этого уровня. 0 дБ = компрессии почти нет. |
 | RATIO | 1:1 – 20:1 | Степень сжатия выше порога. 1:1 = компрессии нет. Колено мягкое (6 дБ). |
 | MAKEUP | 0 … +12 дБ | Добавляет усиление низкой полосе после компрессии. |
 | ATTACK | 1 – 100 мс | Время, за которое компрессор начинает снижать усиление. Короткое время ловит атаку медиатора в низкой полосе. |
 | RELEASE | 10 – 1000 мс | Время, за которое компрессор прекращает снижать усиление. |
-| SC HPF | OFF, 20 – 300 Гц | Фильтр высоких частот в детекторе (сайдчейн). Детектор не реагирует на частоты ниже этого значения. Используйте его, когда самые низкие ноты дают слишком сильную компрессию. |
+| SC HPF | 20 – 300 Гц | Компрессор слабее реагирует на бас ниже этой частоты. Фильтр действует только на детектор и не срезает бас в звуке. |
 | LINK | 0 – 100 % | Стерео-связь. 100 %: одинаковое снижение усиления в левом и правом каналах (стерео-картина стабильна). 0 %: у каждого канала своё снижение усиления. |
 | IN / OUT / THR | 3 с | Фиолетовый график показывает пики низа на входе. Розовый показывает пики после сжатия до MAKEUP. Пунктир показывает текущий порог. SC HPF меняет сигнал детектора. |
 | Индикатор GR | 0 – 12 дБ | Показывает снижение усиления низкой полосы. |

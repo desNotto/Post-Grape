@@ -121,8 +121,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                         [] (float v, int) { return fmtNum (v) + ":1"; }, [](const juce::String& t) { return parseNumber (t.upToFirstOccurrenceOf (":", false, false)); }));
     comp->addChild (fl ("comp_attack", "Comp Attack", logRange (1.0f, 100.0f), 10.0f, fmtMs));
     comp->addChild (fl ("comp_release", "Comp Release", logRange (10.0f, 1000.0f), 120.0f, fmtMs));
-    comp->addChild (fl ("comp_sc", "Comp SC HPF", logRange (20.0f, 300.0f), 20.0f,
-                        [] (float v, int i) { return v <= 20.5f ? juce::String ("OFF") : fmtHz (v, i); }, parseHz));
+    comp->addChild (fl ("comp_sc", "Comp SC HPF", logRange (20.0f, 300.0f), 20.0f, fmtHz, parseHz));
     comp->addChild (fl ("comp_link", "Comp Stereo Link", Range (0.0f, 100.0f, 1), 100.0f, fmtPct));
     comp->addChild (fl ("comp_makeup", "Comp Makeup", Range (0.0f, 12.0f, 1), 0.0f, fmtDbSigned));
     layout.add (std::move (comp));
