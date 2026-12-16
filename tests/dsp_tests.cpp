@@ -153,8 +153,69 @@ int main()
         check (std::isfinite (mx) && mx < 20.0, "EQ random fast automation: max output", mx);
     }
 
+    // Check both phase paths and all rates with non-divisor host blocks.
+    for (bool linear : {false, true})
+    for (int stages = 1; stages <= 3; ++stages)
+    {
+        Engine engine;
+        EngineSettings s;
+        s.on.fill (false);
+        s.on[kEq] = true;
+        s.eq.linear = linear;
+        s.eq.stages = stages;
+        s.eq.hpSteep = true;
+        s.eq.extra[1] = {350, 2, 0.8, EqBandType::Bell, EqTarget::Mid};
+        s.eq.extra[5] = {350, -2, 0.8, EqBandType::Bell, EqTarget::Side};
+        engine.setSettings (s);
+        engine.prepare (48000, 127);
+        const int delay = engine.latencySamples();
+        check (delay == (linear ? 5120 : 0), "EQ phase latency", delay);
+        if (linear)
+        {
+            std::vector<double> l (12000), r (12000);
+            l[137] = r[137] = 1;
+            engine.process (l.data(), r.data(), 12000);
+            double diff = 0;
+            for (int i = 0; i < 4000; ++i)
+                diff = std::max (diff, std::abs (l[137+delay-i]-l[137+delay+i]));
+            check (diff < 1e-8 && l[137+delay] > 0.4, "EQ symmetric impulse", diff);
+        }
+        auto run = [&] (double* l, double* r, int n) { engine.process (l, r, n); };
+        const double mid = sineGainDb (run, 350);
+        const double side = sineGainDb (run, 350, 0.25, true);
+        check (std::abs (mid-2) < 0.05, "EQ Mid gain", mid);
+        check (std::abs (side+2) < 0.05, "EQ Side gain", side);
+        s.on[kLim] = true;
+        s.lim.lookaheadIndex = 1;
+        engine.setSettings (s);
+        check (engine.latencySamples() == delay+72, "EQ plus lookahead", engine.latencySamples());
+    }
+
     // ---- Bus Compressor: no compression -> flat magnitude ----
     {
+        for (double ratio : { 1.0, 8.0 })
+        {
+            BusComp meter;
+            CompSettings cfg;
+            cfg.ratio = ratio;
+            cfg.thresholdDb = -36;
+            cfg.makeupDb = 12;
+            meter.setSettings (cfg);
+            meter.prepare (48000, 127);
+            double left[127], right[127];
+            for (int i = 0; i < 144480; i += 127)
+            {
+                const int n = std::min (127, 144480-i);
+                for (int j = 0; j < n; ++j)
+                    left[j] = right[j] = 0.5 * std::sin (2*kPi*60*(i+j)/48000);
+                meter.process (left, right, n);
+            }
+            const auto v = meter.history[0].load();
+            const auto delta = (int) (v & 1023) - (int) ((v >> 10) & 1023);
+            check (meter.cursor.load() == 1 && (v & 1023) > 500, "Comp history: 3 s wrap", meter.cursor.load());
+            check (ratio == 1 ? delta == 0 && (v >> 20) == 0 : delta > 100 && (v >> 20) > 100,
+                   "Comp history: reduction before makeup", delta / 10.0);
+        }
         BusComp c;
         CompSettings s; s.thresholdDb = 0.0; s.ratio = 1.0;
         c.setSettings (s);

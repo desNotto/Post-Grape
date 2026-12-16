@@ -1,5 +1,6 @@
 #include "PresetManager.h"
 #include "Params.h"
+#include "Params.h"
 
 namespace pg
 {
@@ -21,9 +22,9 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "Drop A Wall",
           { { "eq_hp", 70.0f }, { "eq_hp_slope", 1.0f }, { "eq_lp", 12500.0f },
             { "eq_b1_freq", 95.0f }, { "eq_b1_gain", -2.5f }, { "eq_b1_q", 1.4f },
-            { "eq_b2_freq", 380.0f }, { "eq_b2_gain", -3.0f }, { "eq_b2_q", 2.2f }, { "eq_b2_target", 1.0f },
+            { "eq_b6_freq", 380.0f }, { "eq_b6_gain", -3.0f }, { "eq_b6_q", 2.2f },
             { "eq_b3_freq", 2650.0f }, { "eq_b3_gain", -6.0f }, { "eq_b3_q", 12.0f },
-            { "eq_b4_freq", 6500.0f }, { "eq_b4_gain", 1.5f }, { "eq_b4_q", 0.7f }, { "eq_b4_target", 2.0f },
+            { "eq_b12_freq", 6500.0f }, { "eq_b12_gain", 1.5f }, { "eq_b12_q", 0.7f },
             { "comp_split", 160.0f }, { "comp_thresh", -20.0f }, { "comp_ratio", 4.0f }, { "comp_attack", 10.0f },
             { "comp_release", 120.0f }, { "comp_sc", 40.0f }, { "comp_makeup", 2.0f },
             { "wide_width", 115.0f }, { "wide_air", 2.0f }, { "wide_cut", 120.0f },
@@ -32,7 +33,7 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "Djent Tight",
           { { "eq_hp", 90.0f }, { "eq_hp_slope", 1.0f }, { "eq_lp", 11000.0f },
             { "eq_b1_freq", 150.0f }, { "eq_b1_gain", -3.0f }, { "eq_b1_q", 1.2f },
-            { "eq_b2_freq", 500.0f }, { "eq_b2_gain", -2.0f }, { "eq_b2_q", 1.5f }, { "eq_b2_target", 1.0f },
+            { "eq_b6_freq", 500.0f }, { "eq_b6_gain", -2.0f }, { "eq_b6_q", 1.5f },
             { "eq_b3_freq", 3200.0f }, { "eq_b3_gain", -5.0f }, { "eq_b3_q", 8.0f },
             { "eq_b4_freq", 7000.0f }, { "eq_b4_gain", 2.0f },
             { "comp_split", 200.0f }, { "comp_thresh", -24.0f }, { "comp_ratio", 6.0f }, { "comp_attack", 3.0f },
@@ -42,8 +43,8 @@ const std::vector<FactoryPreset>& factoryPresets()
             { "lim_gain", 4.0f }, { "lim_clip", 45.0f }, { "lim_release", 40.0f } } },
         { "Doom Fog",
           { { "eq_hp", 45.0f }, { "eq_lp", 8500.0f },
-            { "eq_b1_freq", 90.0f }, { "eq_b1_gain", 2.0f }, { "eq_b1_q", 0.7f }, { "eq_b1_type", 2.0f },
-            { "eq_b2_freq", 700.0f }, { "eq_b2_gain", -2.5f }, { "eq_b2_q", 1.0f }, { "eq_b2_target", 1.0f },
+            { "eq_b1_freq", 90.0f }, { "eq_b1_gain", 2.0f }, { "eq_b1_q", 0.7f },
+            { "eq_b6_freq", 700.0f }, { "eq_b6_gain", -2.5f }, { "eq_b6_q", 1.0f },
             { "eq_b3_freq", 3500.0f }, { "eq_b3_gain", -4.0f }, { "eq_b3_q", 3.0f },
             { "comp_split", 120.0f }, { "comp_thresh", -18.0f }, { "comp_ratio", 3.0f }, { "comp_attack", 25.0f },
             { "comp_release", 250.0f }, { "comp_makeup", 1.5f },
@@ -165,6 +166,7 @@ void PresetManager::load (int index)
         if (xml->hasTagName (apvts.state.getType()))
         {
             auto tree = juce::ValueTree::fromXml (*xml);
+            pg::params::migrateEq (tree);
             // Set each parameter (the host gets the changes).
             for (auto* p : apvts.processor.getParameters())
                 if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))

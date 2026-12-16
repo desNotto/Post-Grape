@@ -1,8 +1,8 @@
 // Post-Grape — Module 1: Bus EQ.
-// Minimum-phase HPF (40-150 Hz, 12/24 dB/oct), LPF (6-16 kHz, 12 dB/oct),
-// four parametric bands (Bell, Notch, Low Shelf, High Shelf, Q up to 20),
-// each band operates on Stereo, Mid or Side. TPT SVF, 64-bit.
+// Four bands per target, then shared cuts and trim.
 #pragma once
+#include "Halfband.h"
+#include <complex>
 
 #include "Svf.h"
 
@@ -16,15 +16,20 @@ struct EqBandSettings
     double freq = 1000.0, gainDb = 0.0, q = 1.0;
     EqBandType type = EqBandType::Bell;
     EqTarget target = EqTarget::Stereo;
+    bool operator== (const EqBandSettings&) const = default;
 };
 
 struct EqSettings
 {
-    double hpFreq = 40.0;
-    bool hpSteep = false; // false = 12 dB/oct, true = 24 dB/oct
+    int stages = 1;
+    bool linear = false;
+    double hpFreq = 25.0;
+    bool hpSteep = false; // false = 12 dB/oct, true = 18 dB/oct
     double lpFreq = 16000.0;
     double outDb = 0.0;
     std::array<EqBandSettings, 4> bands;
+    std::array<EqBandSettings, 8> extra {};
+    bool operator== (const EqSettings&) const = default;
 };
 
 inline SvfType toSvfType (EqBandType t) noexcept
@@ -46,21 +51,73 @@ inline double bandQ (const EqBandSettings& b) noexcept
     return b.q;
 }
 
-// Butterworth Q values for the HPF stages.
 constexpr double kQ12 = 0.70710678118654752;
-constexpr double kQ24a = 0.54119610014619698;
-constexpr double kQ24b = 1.30656296487637652;
+
+// Magnitude on the oversampled frequency grid. The third-order Butterworth
+// uses a Q=1 biquad and a single real pole.
+struct EqResponse
+{
+    SvfCoefs hp, lp;
+    std::array<SvfCoefs, 12> filters;
+    EqSettings cfg;
+    double rate {};
+
+    void design (const EqSettings& settings, double sampleRate)
+    {
+        cfg = settings;
+        rate = sampleRate * (1 << cfg.stages);
+        hp.design (SvfType::HighPass, rate, cfg.hpFreq, cfg.hpSteep ? 1 : kQ12);
+        lp.design (SvfType::LowPass, rate, cfg.lpFreq, cfg.hpSteep ? 1 : kQ12);
+        for (size_t i = 0; i < filters.size(); ++i)
+        {
+            const auto& b = i < 4 ? cfg.bands[i] : cfg.extra[i-4];
+            filters[i].design (toSvfType (b.type), rate, b.freq, bandQ (b), b.gainDb);
+        }
+    }
+
+    double magnitude (double f, int target, bool combine) const
+    {
+        if (f <= 0) return 0;
+        double v = std::abs (hp.response (f, rate) * lp.response (f, rate));
+        if (cfg.hpSteep)
+        {
+            const double w = std::tan (kPi*f/rate);
+            const double a = std::tan (kPi*cfg.hpFreq/rate), b = std::tan (kPi*cfg.lpFreq/rate);
+            v *= w*b / std::sqrt ((w*w+a*a)*(w*w+b*b));
+        }
+        for (size_t i = 0; i < filters.size(); ++i)
+        {
+            const auto& band = i < 4 ? cfg.bands[i] : cfg.extra[i-4];
+            if ((int) band.target == target || (combine && band.target == EqTarget::Stereo))
+                v *= std::abs (filters[i].response (f, rate));
+        }
+        return v;
+    }
+};
+
+#include "LinearEq.inc"
 
 class BusEQ : public Module
 {
 public:
     void setSettings (const EqSettings& s) noexcept { pending = s; }
+    int latency() const { return pending.linear ? LinearEq::delay : 0; }
 
     void prepare (double sampleRate, int) override
     {
-        fs = sampleRate;
-        for (auto* sm : allSmoothers())
+        baseRate = sampleRate;
+        linear.prepare (sampleRate);
+        for (auto& o : os) o.prepare (1, 8);
+        configure();
+    }
+
+    void configure()
+    {
+        fs = baseRate * (1 << pending.stages);
+        for (auto* sm : { &hpF, &lpF, &outGain })
             sm->prepare (fs, 30.0);
+        for (size_t i = 0; i < 12; ++i)
+            for (auto* sm : { &bf[i], &bg[i], &bq[i] }) sm->prepare (fs, 30.0);
         current = pending;
         snapSmoothers();
         updateAll();
@@ -69,8 +126,10 @@ public:
 
     void reset() override
     {
+        linear.reset();
+        for (auto& o : os) o.reset();
+        post = {};
         for (auto& s : hpA) s.reset();
-        for (auto& s : hpB) s.reset();
         for (auto& s : lp) s.reset();
         for (auto& b : bandState)
             for (auto& s : b) s.reset();
@@ -78,18 +137,43 @@ public:
 
     void process (double* L, double* R, int n) noexcept override
     {
-        // Discrete changes: reset the states that change topology.
-        if (pending.hpSteep != current.hpSteep)
+        if (pending.stages != current.stages || pending.linear != current.linear)
+            configure();
+        if (pending.linear)
         {
-            for (auto& s : hpA) s.reset();
-            for (auto& s : hpB) s.reset();
+            current = pending;
+            linear.process (L, R, n, current);
+            return;
         }
-        for (size_t b = 0; b < 4; ++b)
-            if (pending.bands[b].target != current.bands[b].target)
-                for (auto& s : bandState[b]) s.reset();
+        double a[8], b[8];
+        for (int j = 0; j < n; ++j)
+        {
+            os[0].upsample (L[j], a, pending.stages);
+            os[1].upsample (R[j], b, pending.stages);
+            run (a, b, 1 << pending.stages, j == 0);
+            L[j] = os[0].downsample (a, pending.stages);
+            R[j] = os[1].downsample (b, pending.stages);
+        }
+    }
 
-        current = pending;
-        setTargets();
+    void run (double* L, double* R, int n, bool first) noexcept
+    {
+        if (first)
+        {
+            // Discrete changes: reset the states that change topology.
+            if (pending.hpSteep != current.hpSteep)
+            {
+                for (auto& s : hpA) s.reset();
+                for (auto& s : lp) s.reset();
+                post = {};
+            }
+            for (size_t b = 0; b < 12; ++b)
+                if (band (pending, b).target != band (current, b).target)
+                    for (auto& s : bandState[b]) s.reset();
+
+            current = pending;
+            setTargets();
+        }
 
         for (int i = 0; i < n; ++i)
         {
@@ -103,20 +187,11 @@ public:
 
             double l = L[i], r = R[i];
 
-            // High-pass
-            l = hpA[0].process (cHpA, l);
-            r = hpA[1].process (cHpA, r);
-            if (current.hpSteep)
-            {
-                l = hpB[0].process (cHpB, l);
-                r = hpB[1].process (cHpB, r);
-            }
-
             // Parametric bands
-            for (size_t b = 0; b < 4; ++b)
+            for (size_t b = 0; b < 12; ++b)
             {
                 const auto& c = cBand[b];
-                switch (current.bands[b].target)
+                switch (band (current, b).target)
                 {
                     case EqTarget::Stereo:
                         l = bandState[b][0].process (c, l);
@@ -139,6 +214,20 @@ public:
                 }
             }
 
+            l = hpA[0].process (cHpA, l);
+            r = hpA[1].process (cHpA, r);
+            if (current.hpSteep)
+            {
+                auto pole = [] (double x, double& state, double coeff) {
+                    const double v = (x-state)*coeff;
+                    state += 2*v;
+                    return state-v;
+                };
+                l -= pole (l, post[0], highPole);
+                r -= pole (r, post[1], highPole);
+                l = pole (l, post[2], lowPole);
+                r = pole (r, post[3], lowPole);
+            }
             // Low-pass
             l = lp[0].process (cLp, l);
             r = lp[1].process (cLp, r);
@@ -156,26 +245,23 @@ public:
     }
 
 private:
-    std::array<Smoother*, 15> allSmoothers() noexcept
+    static const EqBandSettings& band (const EqSettings& s, size_t i)
     {
-        return { &hpF, &lpF, &outGain,
-                 &bf[0], &bg[0], &bq[0], &bf[1], &bg[1], &bq[1],
-                 &bf[2], &bg[2], &bq[2], &bf[3], &bg[3], &bq[3] };
+        return i < 4 ? s.bands[i] : s.extra[i-4];
     }
-
     void setTargets() noexcept
     {
         hpF.set (std::log (current.hpFreq));
         lpF.set (std::log (current.lpFreq));
         outGain.set (dbToGain (current.outDb));
-        for (size_t b = 0; b < 4; ++b)
+        for (size_t b = 0; b < 12; ++b)
         {
-            bf[b].set (std::log (current.bands[b].freq));
-            bg[b].set (current.bands[b].gainDb);
-            bq[b].set (std::log (bandQ (current.bands[b])));
-            if (current.bands[b].type != lastType[b])
+            bf[b].set (std::log (band (current, b).freq));
+            bg[b].set (band (current, b).gainDb);
+            bq[b].set (std::log (bandQ (band (current, b))));
+            if (band (current, b).type != lastType[b])
             {
-                lastType[b] = current.bands[b].type;
+                lastType[b] = band (current, b).type;
                 needUpdate = true;
             }
         }
@@ -191,12 +277,12 @@ private:
         hpF.reset (std::log (current.hpFreq));
         lpF.reset (std::log (current.lpFreq));
         outGain.reset (dbToGain (current.outDb));
-        for (size_t b = 0; b < 4; ++b)
+        for (size_t b = 0; b < 12; ++b)
         {
-            bf[b].reset (std::log (current.bands[b].freq));
-            bg[b].reset (current.bands[b].gainDb);
-            bq[b].reset (std::log (bandQ (current.bands[b])));
-            lastType[b] = current.bands[b].type;
+            bf[b].reset (std::log (band (current, b).freq));
+            bg[b].reset (band (current, b).gainDb);
+            bq[b].reset (std::log (bandQ (band (current, b))));
+            lastType[b] = band (current, b).type;
         }
         lastSteep = current.hpSteep;
     }
@@ -205,7 +291,7 @@ private:
     {
         if (hpF.isActive() || lpF.isActive())
             return true;
-        for (size_t b = 0; b < 4; ++b)
+        for (size_t b = 0; b < 12; ++b)
             if (bf[b].isActive() || bg[b].isActive() || bq[b].isActive())
                 return true;
         return false;
@@ -214,31 +300,32 @@ private:
     void updateAll() noexcept
     {
         const double hp = std::exp (hpF.next());
-        if (current.hpSteep)
-        {
-            cHpA.design (SvfType::HighPass, fs, hp, kQ24a);
-            cHpB.design (SvfType::HighPass, fs, hp, kQ24b);
-        }
-        else
-            cHpA.design (SvfType::HighPass, fs, hp, kQ12);
+        const double lpHz = std::exp (lpF.next());
+        const double q = current.hpSteep ? 1.0 : kQ12;
+        cHpA.design (SvfType::HighPass, fs, hp, q);
+        cLp.design (SvfType::LowPass, fs, lpHz, q);
+        highPole = 1 / (1 + 1/std::tan (kPi*hp/fs));
+        lowPole = 1 / (1 + 1/std::tan (kPi*lpHz/fs));
 
-        cLp.design (SvfType::LowPass, fs, std::exp (lpF.next()), kQ12);
-
-        for (size_t b = 0; b < 4; ++b)
-            cBand[b].design (toSvfType (current.bands[b].type), fs,
+        for (size_t b = 0; b < 12; ++b)
+            cBand[b].design (toSvfType (band (current, b).type), fs,
                              std::exp (bf[b].next()), std::exp (bq[b].next()), bg[b].next());
     }
 
+    LinearEq linear;
+    Oversampler os[2];
+    double baseRate = 48000, highPole {}, lowPole {};
+    std::array<double, 4> post {};
     double fs = 48000.0;
     EqSettings pending, current;
     Smoother hpF, lpF, outGain;
-    std::array<Smoother, 4> bf, bg, bq;
-    std::array<EqBandType, 4> lastType {};
+    std::array<Smoother, 12> bf, bg, bq;
+    std::array<EqBandType, 12> lastType {};
     bool lastSteep = false, needUpdate = true;
 
-    SvfCoefs cHpA, cHpB, cLp;
-    std::array<SvfCoefs, 4> cBand;
-    std::array<SvfState, 2> hpA, hpB, lp;
-    std::array<std::array<SvfState, 2>, 4> bandState;
+    SvfCoefs cHpA, cLp;
+    std::array<SvfCoefs, 12> cBand;
+    std::array<SvfState, 2> hpA, lp;
+    std::array<std::array<SvfState, 2>, 12> bandState;
 };
 } // namespace pg

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Displays.h"
+#include "dsp/BusComp.h"
 #include "dsp/AutoGain.h"
 #include "Widgets.h"
 
@@ -52,26 +53,35 @@ private:
     void layoutBody (juce::Rectangle<int>) override;
     void selectBand (int b);
 
+    void paintOverChildren (juce::Graphics&) override;
+    juce::Rectangle<int> divider;
     EqDisplay display;
-    Segmented bandSel { { "1", "2", "3", "4" } };
+    Segmented bandSel { { "1 LOW SHELF", "2 LOW MID", "3 HIGH MID", "4 HIGH SHELF" } };
     Segmented target { { "STEREO", "MID", "SIDE" } };
-    Segmented type { { "BELL", "NOTCH", "LO SHELF", "HI SHELF" } };
-    Segmented slope { { "12 dB", "24 dB" } };
+    Segmented phase { { "MINIMUM", "LINEAR" } };
+    Segmented os { { "2x", "4x", "8x" } };
+    Segmented slope { { "12 dB/oct", "18 dB/oct" } };
     Knob freq, gain, q, hp, lp, out;
-    int band = 0;
+    int band = 0, bank = -1;
 };
 
 class CompPanel : public ModulePanel
 {
 public:
-    CompPanel (juce::AudioProcessorValueTreeState&, std::atomic<float>& grDb);
+    CompPanel (juce::AudioProcessorValueTreeState&, pg::BusComp&);
     void refresh() override;
 
 private:
     void layoutBody (juce::Rectangle<int>) override;
     Knob split, thresh, ratio, makeup, attack, release, sc, link;
     LedMeter gr { 14, true };
-    std::atomic<float>& grSource;
+    struct Scope : juce::Component
+    {
+        pg::BusComp& source;
+        explicit Scope (pg::BusComp& c) : source (c) {}
+        float threshold = 0, scale = 1, reduction = 0;
+        void paint (juce::Graphics&) override;
+    } scope;
     float grShown = 0.0f;
 };
 

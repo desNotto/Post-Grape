@@ -9,6 +9,7 @@ namespace pg::params
 // Module power switches (same order as pg::ModuleId).
 inline const char* const kModuleOn[kNumModules] = { "eq_on", "comp_on", "wide_on", "mono_on", "pan_on", "lofi_on", "lim_on", "ag_on" };
 
+void migrateEq (juce::ValueTree&);
 inline juce::String bandId (int band, const char* name) { return "eq_b" + juce::String (band + 1) + "_" + name; }
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -25,8 +26,8 @@ private:
     juce::AudioProcessorValueTreeState& state;
 
     std::array<std::atomic<float>*, kNumModules> on {};
-    std::atomic<float> *eqHp, *eqSlope, *eqLp, *eqOut;
-    std::array<std::atomic<float>*, 4> bFreq {}, bGain {}, bQ {}, bType {}, bTarget {};
+    std::atomic<float> *eqPhase, *eqOs, *eqHp, *eqSlope, *eqLp, *eqOut;
+    std::array<std::atomic<float>*, 12> bFreq {}, bGain {}, bQ {};
     std::atomic<float> *cSplit, *cThr, *cRatio, *cAtt, *cRel, *cSc, *cLink, *cMk;
     std::atomic<float> *wWidth, *wAir, *wCut;
     std::atomic<float> *mFreq, *mWidth;

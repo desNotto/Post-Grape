@@ -6,8 +6,8 @@ namespace pg::ui
 {
 namespace
 {
-const juce::Colour targetColour[3] = { col::hot, col::purple, col::teal };
-constexpr double kMinF = 20.0, kMaxF = 20000.0, kRangeDb = 20.0;
+const juce::Colour targetColour[3] = { col::hot, juce::Colour (0xffef7619), juce::Colour (0xff3571de) };
+constexpr double kMinF = 20.0, kMaxF = 20000.0, kRangeDb = 4.5;
 } // namespace
 
 // ================================================================ EqDisplay
@@ -26,11 +26,12 @@ float EqDisplay::value (const juce::String& id) const
 void EqDisplay::refresh()
 {
     std::vector<float> now;
-    for (auto* id : { "eq_hp", "eq_hp_slope", "eq_lp", "eq_on" })
+    for (auto* id : { "eq_hp", "eq_hp_slope", "eq_lp", "eq_on", "eq_view", "eq_os" })
         now.push_back (value (id));
+    bank = juce::roundToInt (value ("eq_view"));
     for (int b = 0; b < 4; ++b)
-        for (auto* n : { "freq", "gain", "q", "type", "target" })
-            now.push_back (value (params::bandId (b, n)));
+        for (auto* n : { "freq", "gain", "q" })
+            now.push_back (value (params::bandId (bank*4+b, n)));
     if (now != snapshot)
     {
         snapshot = std::move (now);
@@ -62,9 +63,8 @@ double EqDisplay::dbForY (float y) const
 
 juce::Point<float> EqDisplay::nodePos (int b) const
 {
-    const int type = juce::roundToInt (value (params::bandId (b, "type")));
-    const double gain = type == 1 ? -15.0 : value (params::bandId (b, "gain"));
-    return { xForFreq (value (params::bandId (b, "freq"))), yForDb (gain) };
+    const double gain = value (params::bandId (bank*4+b, "gain"));
+    return { xForFreq (value (params::bandId (bank*4+b, "freq"))), yForDb (gain) };
 }
 
 int EqDisplay::hitNode (juce::Point<float> p) const
@@ -105,7 +105,7 @@ void EqDisplay::paint (juce::Graphics& g)
         const auto t = f >= 1000.0 ? juce::String (f / 1000.0, 0) + "k" : juce::String ((int) f);
         g.drawText (t, juce::Rectangle<float> (x + 3.0f * z, H - 14.0f * z, 30.0f * z, 12.0f * z), juce::Justification::centredLeft, false);
     }
-    for (int d : { -12, -6, 0, 6, 12 })
+    for (int d : { -3, 0, 3 })
     {
         const float y = yForDb (d);
         g.setColour (d == 0 ? juce::Colour (0xffdcc0d6) : col::grid);
@@ -118,52 +118,31 @@ void EqDisplay::paint (juce::Graphics& g)
         }
     }
 
-    // Filters
-    std::array<pg::SvfCoefs, 4> bc;
-    std::array<int, 4> target {};
+    EqSettings cfg;
+    cfg.hpFreq = value ("eq_hp");
+    cfg.lpFreq = value ("eq_lp");
+    cfg.hpSteep = value ("eq_hp_slope") > 0.5f;
+    cfg.stages = 1 + juce::roundToInt (value ("eq_os"));
     for (int b = 0; b < 4; ++b)
     {
-        pg::EqBandSettings s;
-        s.freq = value (params::bandId (b, "freq"));
-        s.gainDb = value (params::bandId (b, "gain"));
-        s.q = value (params::bandId (b, "q"));
-        s.type = (pg::EqBandType) juce::jlimit (0, 3, juce::roundToInt (value (params::bandId (b, "type"))));
-        target[(size_t) b] = juce::jlimit (0, 2, juce::roundToInt (value (params::bandId (b, "target"))));
-        pg::BusEQ::designBand (s, fs, bc[(size_t) b]);
+        auto& band = cfg.bands[(size_t) b];
+        band.freq = value (params::bandId (bank*4+b, "freq"));
+        band.gainDb = value (params::bandId (bank*4+b, "gain"));
+        band.q = value (params::bandId (bank*4+b, "q"));
+        band.type = b == 0 ? EqBandType::LowShelf : b == 3 ? EqBandType::HighShelf : EqBandType::Bell;
     }
-    const bool steep = value ("eq_hp_slope") > 0.5f;
-    pg::SvfCoefs hpA, hpB, lp;
-    if (steep)
+    EqResponse response;
+    response.design (cfg, fs);
+    juce::Path mainCurve;
+    const auto colour = targetColour[bank];
+    for (int i = 0; i <= 320; ++i)
     {
-        hpA.design (pg::SvfType::HighPass, fs, value ("eq_hp"), pg::kQ24a);
-        hpB.design (pg::SvfType::HighPass, fs, value ("eq_hp"), pg::kQ24b);
+        const float x = W*(float) i/320;
+        const double mag = response.magnitude (freqForX (x), 0, false);
+        const float y = yForDb (juce::jlimit (-6.0, 6.0, gainToDb (mag)));
+        if (!i) mainCurve.startNewSubPath (x, y);
+        else mainCurve.lineTo (x, y);
     }
-    else
-        hpA.design (pg::SvfType::HighPass, fs, value ("eq_hp"), pg::kQ12);
-    lp.design (pg::SvfType::LowPass, fs, value ("eq_lp"), pg::kQ12);
-
-    auto curve = [&] (bool side) {
-        juce::Path p;
-        const float step = juce::jmax (1.5f, 2.0f * z);
-        for (float x = 0.0f; x <= W + step; x += step)
-        {
-            const double f = freqForX (juce::jmin (x, W));
-            double mag = std::abs (hpA.response (f, fs)) * std::abs (lp.response (f, fs));
-            if (steep) mag *= std::abs (hpB.response (f, fs));
-            for (size_t b = 0; b < 4; ++b)
-                if (target[b] == 0 || target[b] == (side ? 2 : 1))
-                    mag *= std::abs (bc[b].response (f, fs));
-            const double db = juce::jlimit (-kRangeDb - 1.0, kRangeDb + 1.0, pg::gainToDb (mag));
-            const float y = yForDb (db);
-            if (x == 0.0f) p.startNewSubPath (x, y);
-            else p.lineTo (juce::jmin (x, W), y);
-        }
-        return p;
-    };
-
-    const bool on = value ("eq_on") > 0.5f;
-    auto mainCurve = curve (false);
-    auto sideCurve = curve (true);
 
     // Fill under the main curve
     {
@@ -171,23 +150,15 @@ void EqDisplay::paint (juce::Graphics& g)
         fill.lineTo (W, H);
         fill.lineTo (0, H);
         fill.closeSubPath();
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0x55e98cc9), 0, 0, juce::Colour (0x05e98cc9), 0, H, false));
+        g.setGradientFill (juce::ColourGradient (colour.withAlpha (0.32f), 0, 0, colour.withAlpha (0.02f), 0, H, false));
         g.fillPath (fill);
     }
-    // Side curve (dashed)
-    {
-        juce::Path dashed;
-        const float dashes[] = { 4.0f * z, 3.0f * z };
-        juce::PathStrokeType (1.4f * z).createDashedStroke (dashed, sideCurve, dashes, 2);
-        g.setColour (col::teal.withAlpha (0.6f));
-        g.fillPath (dashed);
-    }
     // Main curve with glow
-    g.setColour (juce::Colour (0xffe47bc0).withAlpha (0.18f));
+    g.setColour (colour.withAlpha (0.18f));
     g.strokePath (mainCurve, juce::PathStrokeType (7.0f * z, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (juce::Colour (0xffe47bc0).withAlpha (0.25f));
+    g.setColour (colour.withAlpha (0.25f));
     g.strokePath (mainCurve, juce::PathStrokeType (4.0f * z, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (on ? col::hot : col::muted);
+    g.setColour (colour);
     g.strokePath (mainCurve, juce::PathStrokeType (2.4f * z, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     // HP / LP markers
@@ -204,7 +175,7 @@ void EqDisplay::paint (juce::Graphics& g)
     for (int b = 0; b < 4; ++b)
     {
         const auto p = nodePos (b);
-        const auto c = targetColour[target[(size_t) b]];
+        const auto c = colour;
         const float r = (b == selected ? 9.0f : 7.5f) * z;
         g.setColour (b == selected ? c : juce::Colours::white);
         g.fillEllipse (juce::Rectangle<float> (r * 2, r * 2).withCentre (p));
@@ -215,11 +186,7 @@ void EqDisplay::paint (juce::Graphics& g)
         g.drawText (juce::String (b + 1), juce::Rectangle<float> (r * 2, r * 2).withCentre (p), juce::Justification::centred, false);
     }
 
-    // Legend
-    g.setColour (col::muted);
-    g.setFont (font (9.0f * z, Weight::ExtraBold));
-    g.drawText (juce::String::fromUTF8 ("\xe2\x80\x94 MID / STEREO     - - SIDE"),
-                juce::Rectangle<float> (W - 210.0f * z, H - 30.0f * z, 202.0f * z, 12.0f * z), juce::Justification::centredRight, false);
+
 }
 
 void EqDisplay::mouseDown (const juce::MouseEvent& e)
@@ -227,11 +194,12 @@ void EqDisplay::mouseDown (const juce::MouseEvent& e)
     dragging = hitNode (e.position);
     if (dragging < 0)
         return;
+    dragBank = bank;
     selected = dragging;
     if (onSelectBand)
         onSelectBand (dragging);
     for (auto* n : { "freq", "gain" })
-        if (auto* p = param (params::bandId (dragging, n)))
+        if (auto* p = param (params::bandId (dragBank*4+dragging, n)))
             p->beginChangeGesture();
     repaint();
 }
@@ -240,9 +208,8 @@ void EqDisplay::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragging < 0)
         return;
-    setParam (params::bandId (dragging, "freq"), (float) juce::jlimit (20.0, 20000.0, freqForX (e.position.x)));
-    if (juce::roundToInt (value (params::bandId (dragging, "type"))) != 1)
-        setParam (params::bandId (dragging, "gain"), (float) juce::jlimit (-18.0, 18.0, dbForY (e.position.y)));
+    setParam (params::bandId (dragBank*4+dragging, "freq"), (float) juce::jlimit (20.0, 20000.0, freqForX (e.position.x)));
+    setParam (params::bandId (dragBank*4+dragging, "gain"), (float) juce::jlimit (-3.0, 3.0, dbForY (e.position.y)));
     refresh();
 }
 
@@ -251,7 +218,7 @@ void EqDisplay::mouseUp (const juce::MouseEvent&)
     if (dragging < 0)
         return;
     for (auto* n : { "freq", "gain" })
-        if (auto* p = param (params::bandId (dragging, n)))
+        if (auto* p = param (params::bandId (dragBank*4+dragging, n)))
             p->endChangeGesture();
     dragging = -1;
 }
@@ -261,7 +228,7 @@ void EqDisplay::mouseDoubleClick (const juce::MouseEvent& e)
     const int b = hitNode (e.position);
     if (b < 0)
         return;
-    if (auto* p = param (params::bandId (b, "gain")))
+    if (auto* p = param (params::bandId (bank*4+b, "gain")))
     {
         p->beginChangeGesture();
         p->setValueNotifyingHost (p->convertTo0to1 (0.0f));
@@ -273,11 +240,11 @@ void EqDisplay::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 {
     int b = hitNode (e.position);
     if (b < 0) b = selected;
-    if (auto* p = param (params::bandId (b, "q")))
+    if (auto* p = param (params::bandId (bank*4+b, "q")))
     {
-        const float q = value (params::bandId (b, "q")) * std::pow (1.15f, w.deltaY * 4.0f);
+        const float q = value (params::bandId (bank*4+b, "q")) + (w.deltaY > 0 ? 0.1f : -0.1f);
         p->beginChangeGesture();
-        p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (0.1f, 20.0f, q)));
+        p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (0.4f, 1.5f, q)));
         p->endChangeGesture();
     }
 }
@@ -354,7 +321,7 @@ void LimiterScope::paint (juce::Graphics& g)
     g.fillPath (envelope (false));
 
     auto outPath = envelope (true);
-    g.setColour (juce::Colour (0xffe47bc0).withAlpha (0.25f));
+    g.setColour (col::pink.withAlpha (0.25f));
     g.strokePath (outPath, juce::PathStrokeType (4.0f * z));
     juce::ColourGradient og (juce::Colour (0xffe06fb6), 0, 0, juce::Colour (0xffe06fb6), 0, H, false);
     og.addColour (0.5, juce::Colour (0xfff7c4e4));
@@ -463,8 +430,8 @@ void PanDisplay::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat();
     drawScreen (g, r, z);
     const float W = r.getWidth(), H = r.getHeight();
-    const float R = juce::jmin (W * 0.5f - 20.0f * z, H - 16.0f * z);
-    const juce::Point<float> c (W * 0.5f, H - 7.0f * z);
+    const float R = juce::jmin (W * 0.5f - 20.0f * z, H - 23.0f * z);
+    const juce::Point<float> c (W * 0.5f, H - 11.0f * z);
     const float pi = juce::MathConstants<float>::pi;
 
     auto arc = [&] (float radius, float a0, float a1) {

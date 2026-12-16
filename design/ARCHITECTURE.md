@@ -51,12 +51,11 @@ A bypass change uses a short crossfade (10 ms) to prevent clicks.
 ## 5. Modules
 
 ### 5.1 Bus EQ
-- High-pass filter: 40–150 Hz, 12 or 24 dB/oct, minimum phase.
-- Low-pass filter: 6–16 kHz, 12 dB/oct, minimum phase.
-- 4 parametric bands. Types: Bell, Notch, Low Shelf, High Shelf. Q: 0.1–20. Gain: ±18 dB.
-- Each band has a target: Stereo, Mid, or Side (M/S processing).
-- Structure: TPT SVF (Zavalishin / Simper), 64-bit state.
-- Parameter smoothing: per-sample coefficient smoothing. The TPT structure stays stable during fast automation.
+- Three independent groups of four filters. Stereo precedes Mid and Side. Shared cuts and trim follow the bands.
+- Minimum phase uses double-precision TPT SVFs at 2x, 4x or 8x with polyphase IIR resampling.
+- Linear phase uses the baseband magnitude of the high-rate response and symmetric FIR kernels.
+  FFT size 8192, hop 2048, kernel radius 3072. Report 5120 samples plus any limiter lookahead.
+- Both cuts use a second-order Butterworth section or a third-order combination of a real pole and a Q=1 section.
 
 ### 5.2 Bus Compressor
 - Split: 80–350 Hz. Crossover: Linkwitz-Riley 4th order (2 × TPT SVF). The sum of the bands is flat in magnitude.

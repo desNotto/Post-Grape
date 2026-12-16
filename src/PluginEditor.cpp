@@ -13,7 +13,7 @@ constexpr juce::int64 kDayMs = 24 * 60 * 60 * 1000;
 PostGrapeEditor::PostGrapeEditor (PostGrapeProcessor& p)
     : AudioProcessorEditor (p), proc (p),
       eqPanel (p.apvts, [&p] { return p.currentSampleRate(); }),
-      compPanel (p.apvts, p.engine.comp.grDb),
+      compPanel (p.apvts, p.engine.comp),
       widerPanel (p.apvts, p.engine.wide.correlation),
       monoPanel (p.apvts),
       panPanel (p.apvts),
@@ -192,6 +192,7 @@ void PostGrapeEditor::layoutContent()
     auto row3 = area;
 
     auto split = [gap] (juce::Rectangle<int> row, std::initializer_list<float> parts) {
+        const int right = row.getRight();
         std::vector<juce::Rectangle<int>> out;
         float total = 0.0f;
         for (float p : parts) total += p;
@@ -201,7 +202,7 @@ void PostGrapeEditor::layoutContent()
             out.push_back (row.removeFromLeft (juce::roundToInt (w * p / total)));
             row.removeFromLeft (gap);
         }
-        out.back().setRight (out.back().getRight() + row.getWidth() + gap); // remainder
+        out.back().setRight (right); // remainder
         return out;
     };
 
@@ -274,7 +275,7 @@ juce::Rectangle<float> PostGrapeEditor::HintBar::latencyArea() const
 {
     const auto f = font (11.0f * z, Weight::ExtraBold).withExtraKerningFactor (0.06f);
     const float vw = textWidth (font (10.5f * z, Weight::ExtraBold), "v" + pg::UpdateChecker::currentVersion()) + 12.0f * z;
-    const float w = textWidth (f, "LATENCY 000 smp") + 20.0f * z;
+    const float w = textWidth (f, "LATENCY 00000 smp") + 20.0f * z;
     const auto r = getLocalBounds().toFloat();
     return { r.getRight() - vw - w - 6.0f * z, r.getY() + 3.0f * z, w, r.getHeight() - 6.0f * z };
 }

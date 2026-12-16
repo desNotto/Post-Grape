@@ -55,6 +55,7 @@ public:
 
     void prepare (double sampleRate, int maxBlock)
     {
+        lastFs = sampleRate;
         maxN = std::max (1, maxBlock);
         dryL.assign ((size_t) maxN, 0.0);
         dryR.assign ((size_t) maxN, 0.0);
@@ -74,7 +75,8 @@ public:
         for (auto* m : modules) m->reset();
     }
 
-    int latencySamples() const noexcept { return st.on[kLim] ? Limiter::lookaheadSamples (st.lim.lookaheadIndex, lastFs) : 0; }
+    int latencySamples() const noexcept { return (st.on[kEq] ? eq.latency() : 0)
+        + (st.on[kLim] ? Limiter::lookaheadSamples (st.lim.lookaheadIndex, lastFs) : 0); }
     void setSampleRate (double fs) noexcept { lastFs = fs; }
 
     // Process a block in place. n can be larger than maxBlock (split here).

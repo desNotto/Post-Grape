@@ -70,6 +70,21 @@ static void runTests()
     check (finite, "output is finite");
     check (std::abs (diffDb) < 1.0, "Init preset: level change " + juce::String (diffDb, 3) + " dB (< 1 dB)");
 
+    auto findParam = [&] (const juce::String& suffix) -> juce::AudioProcessorParameter* {
+        for (auto* p : plugin->getParameters())
+            if (p->getName (128).endsWith (suffix)) return p;
+        return nullptr;
+    };
+    for (auto bank : { "Stereo", "Mid", "Side" })
+        for (int i = 1; i <= 4; ++i)
+        {
+            const auto prefix = juce::String ("EQ ") + bank + " " + juce::String (i);
+            check (findParam (prefix + " Freq") && findParam (prefix + " Gain (0.1 dB)") &&
+                   findParam (prefix + " Q x10"), prefix);
+        }
+    check (findParam ("EQ Phase") && findParam ("EQ Oversampling") && findParam ("EQ Edit"),
+           "EQ phase, rate and edit selectors");
+
     juce::MemoryBlock state;
     plugin->getStateInformation (state);
     check (state.getSize() > 100, "state saved (" + juce::String ((int) state.getSize()) + " bytes)");

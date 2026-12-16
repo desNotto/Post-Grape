@@ -44,24 +44,20 @@ The DAW can automate all knobs and all switches.
 
 ### 4.1 Bus EQ
 
-**Function.** The Bus EQ removes low-frequency rumble, high-frequency fizz and resonances.
-It has a high-pass filter, a low-pass filter and four parametric bands.
-Each band operates on the full stereo signal, on the Mid signal or on the Side signal.
-All filters are minimum-phase TPT SVF filters with 64-bit processing. Thus there is no latency and no noise at low frequencies.
+STEREO (pink) processes both channels. MID (orange) processes the sum. SIDE (blue) processes the difference. All three groups stay active. The graph shows the selected group and the shared cuts before TRIM.
 
 | Control | Range | Function |
-|---------|-------|----------|
-| Graph | — | Shows the frequency response. Solid line: Stereo and Mid bands. Dashed line: Side bands. Drag a node to change the frequency and the gain of the band. Turn the mouse wheel on a node to change Q. Double-click a node to set the gain to 0 dB. |
-| 1 2 3 4 | — | Selects the band for the FREQ, GAIN, Q, target and type controls. |
-| STEREO / MID / SIDE | — | Selects the signal for the selected band. STEREO: the left and right channels. MID: the center (both guitars together). SIDE: the difference between left and right (the stereo width). |
-| BELL / NOTCH / LO SHELF / HI SHELF | — | Selects the filter type for the selected band. BELL: boost or cut near the frequency. NOTCH: full cut at the frequency (GAIN has no effect). LO SHELF: boost or cut below the frequency. HI SHELF: boost or cut above the frequency. |
-| FREQ | 20 Hz – 20 kHz | Center frequency of the selected band. |
-| GAIN | −18 … +18 dB | Boost or cut of the selected band. |
-| Q | 0.1 – 20 | Width of the selected band. High Q = narrow band. Use Q 10–20 with a cut to remove a resonance. For shelves, Q is limited to 0.3 – 2. |
-| HPF | 40 – 150 Hz | High-pass filter frequency. Removes the frequencies below this value. |
-| 12 dB / 24 dB | — | Slope of the high-pass filter (dB per octave). |
-| LPF | 6 – 16 kHz | Low-pass filter frequency. Removes the frequencies above this value (12 dB per octave). |
-| OUTPUT | −12 … +12 dB | Output level of the EQ. |
+|---|---|---|
+| LOW SHELF / LOW MID / HIGH MID / HIGH SHELF | 60–100 / 250–450 / 2500–5000 / 10000–16000 Hz | Select the low shelf, one of two bell filters or the high shelf. |
+| FREQ | 1 Hz steps | Set the frequency. Drag a point horizontally. |
+| GAIN x10 | −30…30 | Each step is 0.1 dB. A value of 5 gives +0.5 dB. Drag vertically. Double-click to reset the gain. |
+| Q x10 | 4…15 | Set Q from 0.4 to 1.5. Use the mouse wheel to adjust Q. |
+| MINIMUM / LINEAR | 0 / 5120 samples | Use MINIMUM for live play. LINEAR adds approximately 107 ms at 48 kHz. Limiter lookahead adds more delay. |
+| 2x / 4x / 8x | Processing rate | Select the filter rate. LINEAR uses the frequency response at this rate. |
+| LOW CUT / HIGH CUT | 20–30 / 6000–20000 Hz | Cut low and high frequencies after all bands. Select a common slope of 12 or 18 dB per octave. |
+| TRIM x10 | −120…120 | Adjust the EQ output from −12 to +12 dB in steps of 0.1 dB. |
+
+Save a copy of the project before the update. Check automation and old presets. The new ranges limit old values. Narrow notch filters are no longer available.
 
 ### 4.2 Bus Compressor
 
@@ -80,6 +76,7 @@ Thus the low end stays tight and the attack of the pick stays open.
 | RELEASE | 10 – 1000 ms | Time for the compressor to stop the gain reduction. |
 | SC HPF | OFF, 20 – 300 Hz | High-pass filter in the detector (sidechain). The detector ignores the frequencies below this value. Use it when the lowest notes cause too much compression. |
 | LINK | 0 – 100 % | Stereo link. 100 %: the same gain reduction on the left and right channels (the stereo image stays stable). 0 %: each channel has its own gain reduction. |
+| IN / OUT / THR | 3 s | Purple shows low-band input peaks. Pink shows compressed peaks before MAKEUP. The dashed line shows the current threshold. SC HPF changes the detector signal. |
 | GR meter | 0 – 12 dB | Shows the gain reduction of the low band. |
 
 ### 4.3 Wider
@@ -284,24 +281,20 @@ DAW может автоматизировать все ручки и все пе
 
 ### 4.1 Bus EQ
 
-**Функция.** Bus EQ убирает низкочастотный гул, высокочастотный «песок» и резонансы.
-В модуле есть фильтр высоких частот, фильтр низких частот и четыре параметрические полосы.
-Каждая полоса работает на всём стерео-сигнале, на сигнале Mid или на сигнале Side.
-Все фильтры — минимально-фазовые фильтры TPT SVF с 64-битной обработкой. Поэтому нет задержки и нет шума на низких частотах.
+STEREO (розовый) обрабатывает оба канала. MID (оранжевый) обрабатывает сумму. SIDE (синий) обрабатывает разность. Все три группы действуют одновременно. График показывает выбранную группу и общие срезы до TRIM.
 
 | Элемент | Диапазон | Функция |
-|---------|----------|---------|
-| График | — | Показывает частотную характеристику. Сплошная линия: полосы Stereo и Mid. Пунктирная линия: полосы Side. Тяните точку, чтобы изменить частоту и усиление полосы. Крутите колесо мыши на точке, чтобы изменить Q. Двойной клик по точке устанавливает усиление 0 дБ. |
-| 1 2 3 4 | — | Выбирает полосу для ручек FREQ, GAIN, Q и переключателей цели и типа. |
-| STEREO / MID / SIDE | — | Выбирает сигнал для выбранной полосы. STEREO: левый и правый каналы. MID: центр (обе гитары вместе). SIDE: разница между левым и правым каналом (стерео-ширина). |
-| BELL / NOTCH / LO SHELF / HI SHELF | — | Выбирает тип фильтра для выбранной полосы. BELL: подъём или срез около частоты. NOTCH: полный срез на частоте (GAIN не работает). LO SHELF: подъём или срез ниже частоты. HI SHELF: подъём или срез выше частоты. |
-| FREQ | 20 Гц – 20 кГц | Центральная частота выбранной полосы. |
-| GAIN | −18 … +18 дБ | Подъём или срез выбранной полосы. |
-| Q | 0.1 – 20 | Ширина выбранной полосы. Большой Q = узкая полоса. Для удаления резонанса используйте Q 10–20 и срез. Для полок Q ограничен диапазоном 0.3 – 2. |
-| HPF | 40 – 150 Гц | Частота фильтра высоких частот. Убирает частоты ниже этого значения. |
-| 12 dB / 24 dB | — | Крутизна фильтра высоких частот (дБ на октаву). |
-| LPF | 6 – 16 кГц | Частота фильтра низких частот. Убирает частоты выше этого значения (12 дБ на октаву). |
-| OUTPUT | −12 … +12 дБ | Выходной уровень эквалайзера. |
+|---|---|---|
+| LOW SHELF / LOW MID / HIGH MID / HIGH SHELF | 60–100 / 250–450 / 2500–5000 / 10000–16000 Гц | Выберите полку низа, одну из двух средних полос или полку верха. |
+| FREQ | Шаг 1 Гц | Задаёт частоту. Перетащите точку по горизонтали. |
+| GAIN x10 | −30…30 | Шаг 0,1 дБ. Значение 5 даёт +0,5 дБ. Перетащите точку по вертикали. Двойной щелчок сбрасывает усиление. |
+| Q x10 | 4…15 | Добротность от 0,4 до 1,5. Используйте колесо мыши для настройки. |
+| MINIMUM / LINEAR | 0 / 5120 сэмплов | Выберите MINIMUM для игры. LINEAR добавляет около 107 мс при 48 кГц. Задержка лимитера добавляется отдельно. |
+| 2x / 4x / 8x | Частота обработки | В LINEAR используется характеристика фильтров на выбранной частоте. |
+| LOW CUT / HIGH CUT | 20–30 / 6000–20000 Гц | Ослабляют низ и верх после всех полос. Выберите общую крутизну 12 или 18 дБ/окт. |
+| TRIM x10 | −120…120 | Выходной уровень EQ от −12 до +12 дБ с шагом 0,1 дБ. |
+
+Сохраните копию проекта перед обновлением. Проверьте автоматизацию и старые пресеты. Новые диапазоны ограничивают прежние значения. Узкие режекторные фильтры больше недоступны.
 
 ### 4.2 Bus Compressor
 
@@ -320,6 +313,7 @@ DAW может автоматизировать все ручки и все пе
 | RELEASE | 10 – 1000 мс | Время, за которое компрессор прекращает снижать усиление. |
 | SC HPF | OFF, 20 – 300 Гц | Фильтр высоких частот в детекторе (сайдчейн). Детектор не реагирует на частоты ниже этого значения. Используйте его, когда самые низкие ноты дают слишком сильную компрессию. |
 | LINK | 0 – 100 % | Стерео-связь. 100 %: одинаковое снижение усиления в левом и правом каналах (стерео-картина стабильна). 0 %: у каждого канала своё снижение усиления. |
+| IN / OUT / THR | 3 с | Фиолетовый график показывает пики низа на входе. Розовый показывает пики после сжатия до MAKEUP. Пунктир показывает текущий порог. SC HPF меняет сигнал детектора. |
 | Индикатор GR | 0 – 12 дБ | Показывает снижение усиления низкой полосы. |
 
 ### 4.3 Wider

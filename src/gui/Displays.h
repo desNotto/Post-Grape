@@ -41,7 +41,7 @@ private:
     juce::AudioProcessorValueTreeState& apvts;
     std::function<double()> getFs;
     float z = 1.0f;
-    int selected = 0, dragging = -1;
+    int selected = 0, dragging = -1, bank = 0, dragBank = 0;
     std::vector<float> snapshot;
 };
 

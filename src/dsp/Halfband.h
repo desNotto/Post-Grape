@@ -144,10 +144,10 @@ class Oversampler
 public:
     static constexpr int kMaxStages = 4; // 16x
 
-    void prepare (int maxBlock)
+    void prepare (int maxBlock, int firstOrder = 10)
     {
         // First stage: steep (most critical). Next stages: lighter filters.
-        const auto c1 = halfband::design (10, 0.04);
+        const auto c1 = halfband::design (firstOrder, 0.04);
         const auto c2 = halfband::design (6, 0.13);
         const auto c3 = halfband::design (4, 0.25);
         for (int s = 0; s < kMaxStages; ++s)

@@ -65,6 +65,22 @@ std::unique_ptr<APC> ch (const juce::String& id, const juce::String& name, juce:
 }
 } // namespace
 
+void migrateEq (juce::ValueTree& tree)
+{
+    if (tree.getChildWithProperty ("id", "eq_phase").isValid()) return;
+    for (int b = 0; b < 4; ++b)
+    {
+        auto target = tree.getChildWithProperty ("id", bandId (b, "target"));
+        int group = juce::jlimit (0, 2, (int) target.getProperty ("value", 0));
+        if (group == 0) continue;
+        for (auto key : { "freq", "gain", "q" })
+        {
+            auto child = tree.getChildWithProperty ("id", bandId (b, key));
+            if (child.isValid()) child.setProperty ("id", bandId (b+4*group, key), nullptr);
+        }
+    }
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
@@ -72,21 +88,25 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     // ---- 1. Bus EQ ----
     auto eq = std::make_unique<juce::AudioProcessorParameterGroup> ("eq", "Bus EQ", "|");
     eq->addChild (sw ("eq_on", "EQ On", true));
-    eq->addChild (fl ("eq_hp", "EQ HPF", logRange (40.0f, 150.0f), 40.0f, fmtHz, parseHz));
-    eq->addChild (ch ("eq_hp_slope", "EQ HPF Slope", { "12 dB/oct", "24 dB/oct" }, 0));
-    eq->addChild (fl ("eq_lp", "EQ LPF", logRange (6000.0f, 16000.0f), 16000.0f, fmtHz, parseHz));
-    eq->addChild (fl ("eq_out", "EQ Output", Range (-12.0f, 12.0f), 0.0f, fmtDbSigned));
-    const float defF[4] = { 100.0f, 400.0f, 2500.0f, 6000.0f };
-    const int defT[4] = { 0, 0, 0, 3 };
-    for (int b = 0; b < 4; ++b)
+    auto hz = [] (float v, int) { return juce::String (juce::roundToInt (v)) + " Hz"; };
+    auto tenth = [] (float v, int) { return juce::String (juce::roundToInt (10*v)); };
+    auto parseTenth = [] (const juce::String& t) { return parseNumber (t)*0.1f; };
+    eq->addChild (ch ("eq_view", "EQ Edit", { "Stereo", "Mid", "Side" }, 0));
+    eq->addChild (ch ("eq_phase", "EQ Phase", { "Minimum", "Linear" }, 0));
+    eq->addChild (ch ("eq_os", "EQ Oversampling", { "2x", "4x", "8x" }, 0));
+    eq->addChild (fl ("eq_hp", "EQ Low Cut", Range (20, 30, 1), 25, hz, parseHz));
+    eq->addChild (ch ("eq_hp_slope", "EQ Cut Slope", { "12 dB/oct", "18 dB/oct" }, 0));
+    eq->addChild (fl ("eq_lp", "EQ High Cut", Range (6000, 20000, 1), 18000, hz, parseHz));
+    eq->addChild (fl ("eq_out", "EQ Trim (0.1 dB)", Range (-12, 12, 0.1f), 0, tenth, parseTenth));
+    const float lo[] { 60, 250, 2500, 10000 }, hi[] { 100, 450, 5000, 16000 }, def[] { 80, 350, 3500, 12000 };
+    const char* bank[] { "Stereo", "Mid", "Side" };
+    for (int b = 0; b < 12; ++b)
     {
-        const auto n = "EQ Band " + juce::String (b + 1) + " ";
-        eq->addChild (fl (bandId (b, "freq"), n + "Freq", logRange (20.0f, 20000.0f), defF[b], fmtHz, parseHz));
-        eq->addChild (fl (bandId (b, "gain"), n + "Gain", Range (-18.0f, 18.0f), 0.0f, fmtDbSigned));
-        eq->addChild (fl (bandId (b, "q"), n + "Q", logRange (0.1f, 20.0f), 1.0f,
-                          [] (float v, int) { return fmtNum (v); }));
-        eq->addChild (ch (bandId (b, "type"), n + "Type", { "Bell", "Notch", "Low Shelf", "High Shelf" }, defT[b]));
-        eq->addChild (ch (bandId (b, "target"), n + "Target", { "Stereo", "Mid", "Side" }, 0));
+        const int i = b%4;
+        const auto n = juce::String ("EQ ") + bank[b/4] + " " + juce::String (i+1) + " ";
+        eq->addChild (fl (bandId (b, "freq"), n + "Freq", Range (lo[i], hi[i], 1), def[i], hz, parseHz));
+        eq->addChild (fl (bandId (b, "gain"), n + "Gain (0.1 dB)", Range (-3, 3, 0.1f), 0, tenth, parseTenth));
+        eq->addChild (fl (bandId (b, "q"), n + "Q x10", Range (0.4f, 1.5f, 0.1f), 0.8f, tenth, parseTenth));
     }
     layout.add (std::move (eq));
 
@@ -183,14 +203,13 @@ Reader::Reader (juce::AudioProcessorValueTreeState& apvts) : state (apvts)
 {
     for (int m = 0; m < kNumModules; ++m)
         on[(size_t) m] = p (kModuleOn[m]);
+    eqPhase = p ("eq_phase"); eqOs = p ("eq_os");
     eqHp = p ("eq_hp"); eqSlope = p ("eq_hp_slope"); eqLp = p ("eq_lp"); eqOut = p ("eq_out");
-    for (int b = 0; b < 4; ++b)
+    for (int b = 0; b < 12; ++b)
     {
         bFreq[(size_t) b] = p (bandId (b, "freq"));
         bGain[(size_t) b] = p (bandId (b, "gain"));
         bQ[(size_t) b] = p (bandId (b, "q"));
-        bType[(size_t) b] = p (bandId (b, "type"));
-        bTarget[(size_t) b] = p (bandId (b, "target"));
     }
     cSplit = p ("comp_split"); cThr = p ("comp_thresh"); cRatio = p ("comp_ratio"); cAtt = p ("comp_attack");
     cRel = p ("comp_release"); cSc = p ("comp_sc"); cLink = p ("comp_link"); cMk = p ("comp_makeup");
@@ -219,18 +238,20 @@ void Reader::read (EngineSettings& s) const noexcept
     for (size_t m = 0; m < (size_t) kNumModules; ++m)
         s.on[m] = v (on[m]) > 0.5;
 
+    s.eq.linear = i (eqPhase) == 1;
+    s.eq.stages = i (eqOs) + 1;
     s.eq.hpFreq = v (eqHp);
     s.eq.hpSteep = i (eqSlope) == 1;
     s.eq.lpFreq = v (eqLp);
     s.eq.outDb = v (eqOut);
-    for (size_t b = 0; b < 4; ++b)
+    for (size_t b = 0; b < 12; ++b)
     {
-        auto& d = s.eq.bands[b];
+        auto& d = b < 4 ? s.eq.bands[b] : s.eq.extra[b-4];
         d.freq = v (bFreq[b]);
         d.gainDb = v (bGain[b]);
         d.q = v (bQ[b]);
-        d.type = (EqBandType) juce::jlimit (0, 3, i (bType[b]));
-        d.target = (EqTarget) juce::jlimit (0, 2, i (bTarget[b]));
+        d.type = b%4 == 0 ? EqBandType::LowShelf : b%4 == 3 ? EqBandType::HighShelf : EqBandType::Bell;
+        d.target = (EqTarget) (b/4);
     }
 
     s.comp.splitHz = v (cSplit);

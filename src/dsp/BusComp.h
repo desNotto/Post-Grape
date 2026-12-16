@@ -28,9 +28,15 @@ public:
     // Gain reduction in dB (positive value). For the meter.
     std::atomic<float> grDb { 0.0f };
 
+    // Three seconds of peak pairs, each point covers 10 ms.
+    static constexpr unsigned size = 300;
+    std::array<std::atomic<unsigned>, size> history {};
+    std::atomic<unsigned> cursor { 0 };
+
     void prepare (double sampleRate, int) override
     {
         fs = sampleRate;
+        interval = std::max (1, (int) std::round (fs / 100));
         split.prepare (fs, 30.0);
         sc.prepare (fs, 30.0);
         makeup.prepare (fs, 30.0);
@@ -47,6 +53,10 @@ public:
         for (auto& s : scState) s.reset();
         env[0] = env[1] = 0.0;
         grDb.store (0.0f);
+        for (auto& point : history) point.store (0, std::memory_order_relaxed);
+        cursor.store (0);
+        count = 0;
+        before = after = reduction = 0;
     }
 
     void process (double* L, double* R, int n) noexcept override
@@ -89,10 +99,27 @@ public:
                 const double target = y - x; // <= 0
                 const double a = target < env[c] ? aAtt : aRel;
                 env[c] = a * env[c] + (1.0 - a) * target;
-                g[c] = dbToGain (env[c]) * mk;
+                const double gain = dbToGain (env[c]);
+                g[c] = gain * mk;
+                before = std::max (before, std::abs (low[c]));
+                after = std::max (after, std::abs (low[c]) * gain);
+                reduction = std::max (reduction, -env[c]);
                 maxGr = std::max (maxGr, -env[c]);
             }
 
+            if (++count == interval)
+            {
+                // Three 10-bit fields in tenths of a dB. Level zero denotes -60 dBFS.
+                const auto level = [] (double peak) {
+                    return (unsigned) std::round (clampv (gainToDb (peak) + 60.0, 0.0, 72.0) * 10);
+                };
+                const unsigned pos = cursor.load (std::memory_order_relaxed);
+                const auto gr = (unsigned) std::round (std::min (reduction, 60.0) * 10);
+                history[pos].store (level (before) | (level (after) << 10) | (gr << 20), std::memory_order_relaxed);
+                cursor.store ((pos + 1) % size, std::memory_order_release);
+                count = 0;
+                before = after = reduction = 0;
+            }
             L[i] = high[0] + low[0] * g[0];
             R[i] = high[1] + low[1] * g[1];
         }
@@ -119,6 +146,8 @@ private:
         cSc.design (SvfType::HighPass, fs, std::exp (sc.value()), 0.70710678118654752);
     }
 
+    int interval = 480, count = 0;
+    double before = 0, after = 0, reduction = 0;
     double fs = 48000.0;
     CompSettings st;
     Smoother split, sc, makeup;

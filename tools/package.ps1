@@ -11,14 +11,16 @@ $version = $Matches[1]
 $plugin = Join-Path $root "bin\Post-Grape\Post-Grape.vst3"
 if (-not (Test-Path $plugin -PathType Leaf)) { throw "Build the plugin first: $plugin is missing" }
 
-$stage = Join-Path $root "dist\stage"
 $dist = Join-Path $root "dist"
-if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-New-Item -ItemType Directory -Force (Join-Path $stage "Post-Grape") | Out-Null
-Copy-Item $plugin (Join-Path $stage "Post-Grape\Post-Grape.vst3")
-
-Get-ChildItem $dist -Filter "*.zip" | Remove-Item -Force
+New-Item -ItemType Directory -Force $dist | Out-Null
 $zip = Join-Path $dist "Post-Grape-v$version-win64.zip"
-Compress-Archive -Path (Join-Path $stage "Post-Grape") -DestinationPath $zip -Force
-Remove-Item $stage -Recurse -Force
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$stream = [System.IO.File]::Create($zip)
+try {
+    $archive = New-Object System.IO.Compression.ZipArchive($stream, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $plugin, "Post-Grape/Post-Grape.vst3") | Out-Null
+    } finally { $archive.Dispose() }
+} finally { $stream.Dispose() }
 Write-Output "Created $zip"

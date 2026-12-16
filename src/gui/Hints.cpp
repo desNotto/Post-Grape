@@ -15,8 +15,7 @@ const std::map<juce::String, Text>& table()
 {
     static const std::map<juce::String, Text> t = {
         // ---- Modules
-        { "eq", { "Removes rumble, fizz and resonances. Each band works on Stereo, Mid or Side.",
-                  "Убирает гул, «песок» и резонансы. Каждая полоса работает на Stereo, Mid или Side." } },
+        { "eq", { "Four bands per channel mode. Both cuts and TRIM apply to all modes.", "По четыре полосы на режим. Оба среза и TRIM общие." } },
         { "comp", { "Compresses only the low band below SPLIT. The pick attack stays open.",
                     "Сжимает только низкую полосу ниже SPLIT. Атака медиатора остаётся открытой." } },
         { "wide", { "Makes the double-track wider or narrower with Mid/Side. No delay, mono stays safe.",
@@ -32,34 +31,34 @@ const std::map<juce::String, Text>& table()
         { "ag", { "Sets the output loudness equal to the input loudness. Use it for a fair A/B comparison.",
                   "Выравнивает громкость выхода по громкости входа. Используйте для честного сравнения A/B." } },
 
+        { "minimum", { "Minimum phase for live play. No lookahead.", "Минимальная фаза для игры вживую. Без упреждения." } },
+        { "linear", { "Linear phase for mixing. Adds 5120 samples of latency.", "Линейная фаза для сведения. Добавляет задержку 5120 сэмплов." } },
+        { "eqos", { "Select the EQ processing rate. Higher rates reduce frequency warping.", "Частота обработки EQ. Чем выше, тем меньше искажение частотной шкалы." } },
         // ---- Bus EQ
-        { "eq_b_freq", { "Frequency of the selected band.", "Частота выбранной полосы." } },
-        { "eq_b_gain", { "Boost or cut of the selected band.", "Подъём или срез выбранной полосы." } },
-        { "eq_b_q", { "Width of the band. High Q = narrow. Use Q 10–20 to remove a resonance.",
-                      "Ширина полосы. Большой Q = узко. Q 10–20 убирает резонанс." } },
-        { "eq_hp", { "Removes the frequencies below this value.", "Убирает частоты ниже этого значения." } },
-        { "eq_lp", { "Removes the frequencies above this value.", "Убирает частоты выше этого значения." } },
-        { "eq_out", { "Output level of the EQ.", "Выходной уровень эквалайзера." } },
+        { "eq_b_freq", { "Sets the frequency of the selected band in Hz.", "Задаёт частоту выбранной полосы в герцах." } },
+        { "eq_b_gain", { "Boost or cut in tenths of a dB. +5 means +0.5 dB.", "Подъём или срез в десятых долях дБ. +5 означает +0,5 дБ." } },
+        { "eq_b_q", { "Q in tenths. 8 means Q = 0.8. Increase Q for a narrower bell.", "Добротность в десятых долях. 8 означает Q = 0,8. Чем выше Q, тем уже колокол." } },
+        { "eq_hp", { "Cuts frequencies below this value after the four bands.", "Ослабляет низкие частоты после эквализации." } },
+        { "eq_lp", { "Cuts frequencies above this value after the four bands.", "Ослабляет высокие частоты после эквализации." } },
+        { "eq_out", { "Output trim in tenths of a dB after both cuts.", "Уровень выхода EQ после обоих срезов в десятых долях дБ." } },
         { "band", { "Selects the EQ band for the FREQ, GAIN and Q knobs.", "Выбирает полосу эквалайзера для ручек FREQ, GAIN и Q." } },
-        { "tgt0", { "The band works on the left and right channels.", "Полоса работает на левом и правом каналах." } },
-        { "tgt1", { "The band works on the center (both guitars together).", "Полоса работает на центре (обе гитары вместе)." } },
-        { "tgt2", { "The band works on the stereo difference (the width).", "Полоса работает на стерео-разнице (ширине)." } },
-        { "type0", { "Boost or cut near the frequency.", "Подъём или срез около частоты." } },
-        { "type1", { "Full cut at the frequency. GAIN has no effect.", "Полный срез на частоте. GAIN не работает." } },
-        { "type2", { "Boost or cut below the frequency.", "Подъём или срез ниже частоты." } },
-        { "type3", { "Boost or cut above the frequency.", "Подъём или срез выше частоты." } },
-        { "slope0", { "High-pass filter slope 12 dB per octave. Soft.", "Крутизна фильтра высоких частот 12 дБ на октаву. Мягко." } },
-        { "slope1", { "High-pass filter slope 24 dB per octave. Steep.", "Крутизна фильтра высоких частот 24 дБ на октаву. Круто." } },
+        { "tgt0", { "Edit four bands for both channels. Mid and Side settings stay active.", "Четыре полосы для обоих каналов. Настройки Mid и Side продолжают действовать." } },
+        { "tgt1", { "Edit the four Mid bands for the sum of the channels.", "Четыре полосы Mid обрабатывают только сумму каналов." } },
+        { "tgt2", { "Edit the four Side bands for the difference between channels.", "Четыре полосы Side обрабатывают только разность каналов." } },
+        { "slope0", { "Both cuts use 12 dB per octave.", "Крутизна обоих срезов 12 дБ на октаву." } },
+        { "slope1", { "Both cuts use 18 dB per octave.", "Крутизна обоих срезов 18 дБ на октаву." } },
         { "eqgraph", { "Drag a node: frequency and gain. Mouse wheel: Q. Double-click: gain 0 dB.",
                        "Тяните точку: частота и усиление. Колесо мыши: Q. Двойной клик: усиление 0 дБ." } },
 
         // ---- Bus Compressor
+        { "compscope", { "Low band, last 3 s. IN and OUT before MAKEUP. GR shows gain reduction.",
+                         "Низ за 3 с. IN — вход, OUT — после сжатия до MAKEUP. GR — снижение усиления." } },
         { "comp_split", { "Crossover frequency. The compressor works below it.", "Частота разделения. Компрессор работает ниже неё." } },
         { "comp_thresh", { "The compressor starts above this level.", "Компрессор начинает работать выше этого уровня." } },
         { "comp_ratio", { "Amount of compression. 1:1 = none.", "Степень сжатия. 1:1 = нет сжатия." } },
-        { "comp_attack", { "Time to start the gain reduction.", "Время начала снижения усиления." } },
-        { "comp_release", { "Time to stop the gain reduction.", "Время прекращения снижения усиления." } },
-        { "comp_sc", { "The detector ignores the frequencies below this value.", "Детектор не реагирует на частоты ниже этого значения." } },
+        { "comp_attack", { "How fast the gain decreases above the threshold.", "Как быстро уменьшается усиление при превышении порога." } },
+        { "comp_release", { "How fast the gain recovers after compression.", "Как быстро восстанавливается усиление после сжатия." } },
+        { "comp_sc", { "Attenuates bass in the detector only.", "Ослабляет низкие частоты только в детекторе." } },
         { "comp_link", { "100% = same gain reduction in left and right.", "100% = одинаковое снижение усиления слева и справа." } },
         { "comp_makeup", { "Adds gain to the low band.", "Добавляет усиление низкой полосе." } },
         { "compgr", { "Gain reduction of the low band.", "Снижение усиления низкой полосы." } },
@@ -67,11 +66,11 @@ const std::map<juce::String, Text>& table()
         // ---- Wider
         { "wide_width", { "Stereo width. 0% = mono, 100% = no change.", "Стерео-ширина. 0% = моно, 100% = без изменений." } },
         { "wide_air", { "Adds width to the high frequencies.", "Добавляет ширину на высоких частотах." } },
-        { "wide_cut", { "Removes stereo below this frequency.", "Убирает стерео ниже этой частоты." } },
+        { "wide_cut", { "Attenuates low frequencies in Side.", "Ослабляет низкие частоты в канале Side." } },
         { "corr", { "Stereo correlation. Keep the indicator above the center line.", "Стерео-корреляция. Держите индикатор выше центральной линии." } },
 
         // ---- Mono-Maker
-        { "mono_freq", { "Below this frequency the sound becomes mono.", "Ниже этой частоты звук становится моно." } },
+        { "mono_freq", { "Sets the crossover for LOW WIDTH.", "Задаёт частоту раздела для LOW WIDTH." } },
         { "mono_width", { "Width below FREQ. 0% = full mono.", "Ширина ниже FREQ. 0% = полное моно." } },
 
         // ---- True Stereo Pan
@@ -85,22 +84,21 @@ const std::map<juce::String, Text>& table()
         { "lofi_bits", { "Bit depth. Fewer bits = more digital noise.", "Разрядность. Меньше бит = больше цифрового шума." } },
         { "lofi_rate", { "Sample rate. Low = metallic aliasing.", "Частота дискретизации. Мало = металлический алиасинг." } },
         { "lofi_noise", { "Hiss and vinyl crackle.", "Шипение и треск винила." } },
-        { "noisegate", { "ON: the noise sounds only when the track plays. In silence there is no noise.",
-                         "ВКЛ: шум звучит только когда дорожка играет. В тишине шума нет." } },
+        { "noisegate", { "Fades the noise when the audio input falls silent.", "Плавно убирает шум, когда затихает входной сигнал." } },
         { "lofi_wobble", { "Slow pitch drift (tape wobble).", "Медленное плавание тона (детонация плёнки)." } },
         { "lofi_drive", { "Soft saturation. The level is compensated.", "Мягкая сатурация. Уровень компенсируется." } },
 
         // ---- Bus Limiter
         { "lim_gain", { "Input gain. More gain = louder and more limiting.", "Входное усиление. Больше = громче и сильнее лимитирование." } },
         { "lim_clip", { "Rounds the peaks before the limiter.", "Скругляет пики перед лимитером." } },
-        { "lim_ceiling", { "Maximum output level (true peak).", "Максимальный выходной уровень (true peak)." } },
+        { "lim_ceiling", { "Limiter ceiling. LIVE can exceed it between samples.", "Потолок лимитера. В LIVE межсэмпловые пики могут быть выше." } },
         { "lim_release", { "Base release time.", "Базовое время восстановления." } },
         { "lim_adapt", { "Slower release on long gain reduction. Prevents low-end distortion.",
                          "Медленнее восстановление при долгом сжатии. Предотвращает искажения низа." } },
         { "lim_out", { "Output level after the limiter.", "Выходной уровень после лимитера." } },
-        { "look0", { "No latency. For live play.", "Без задержки. Для игры вживую." } },
-        { "look1", { "Exact true peak. Adds 1.5 ms of latency.", "Точный true peak. Добавляет задержку 1.5 мс." } },
-        { "look2", { "Exact true peak, the smoothest. Adds 5 ms of latency. For mixing.", "Точный true peak, самый плавный. Задержка 5 мс. Для сведения." } },
+        { "look0", { "Disables limiter lookahead for live play.", "Отключает упреждение лимитера для игры вживую." } },
+        { "look1", { "Adds 1.5 ms of lookahead for peak control.", "Упреждение 1,5 мс для контроля пиков." } },
+        { "look2", { "Adds 5 ms of lookahead for mixing.", "Упреждение 5 мс для сведения." } },
         { "os0", { "4x oversampling. Low CPU load.", "Оверсэмплинг 4×. Малая нагрузка на процессор." } },
         { "os1", { "8x oversampling. More accurate peaks.", "Оверсэмплинг 8×. Более точные пики." } },
         { "os2", { "16x oversampling. The most accurate. The highest CPU load.", "Оверсэмплинг 16×. Самый точный. Самая большая нагрузка на процессор." } },
@@ -111,13 +109,13 @@ const std::map<juce::String, Text>& table()
         // ---- Auto-Gain
         { "ag_speed", { "Time to follow a loudness change.", "Время, за которое усиление догоняет изменение громкости." } },
         { "ag_range", { "Maximum gain correction (up and down).", "Максимальная коррекция усиления (вверх и вниз)." } },
-        { "ag_trim", { "Offset after the matching. 0 dB = equal loudness.", "Сдвиг после выравнивания. 0 дБ = равная громкость." } },
+        { "ag_trim", { "Offset after the matching. 0 dB adds no offset.", "Сдвиг после выравнивания. 0 дБ — без смещения." } },
         { "lufs", { "Measures the loudness as the ear hears it (K-weighting). Best for matching by ear.",
                     "Измеряет громкость так, как слышит ухо (K-взвешивание). Лучше всего для выравнивания на слух." } },
-        { "rms", { "Measures the plain signal energy. The low end has more weight.", "Измеряет чистую энергию сигнала. Низ весит больше." } },
+        { "rms", { "Measures signal energy without frequency weighting.", "Измеряет энергию сигнала без частотного взвешивания." } },
         { "hold", { "Freezes the current gain. Then you hear the real level change of the knobs.",
                     "Замораживает текущее усиление. Тогда слышно настоящее изменение уровня от ручек." } },
-        { "agmeter", { "Gain that Auto-Gain applies now. Up = boost, down = cut.", "Усиление, которое Auto-Gain применяет сейчас. Вверх = подъём, вниз = срез." } },
+        { "agmeter", { "Gain correction. Left reduces gain. Right increases gain.", "Коррекция усиления. Влево — тише, вправо — громче." } },
 
         // ---- Common and header
         { "power", { "Turns the module on or off.", "Включает или выключает модуль." } },
@@ -159,7 +157,7 @@ juce::String idleHint (Lang lang)
 juce::String hintKeyForParam (const juce::String& paramId)
 {
     if (paramId.startsWith ("eq_b") && paramId.length() > 5 && juce::CharacterFunctions::isDigit (paramId[4]))
-        return "eq_b" + paramId.substring (5); // eq_b1_freq -> eq_b_freq
+        return "eq_b" + paramId.substring (paramId.lastIndexOfChar ('_')); // eq_b1_freq -> eq_b_freq
     return paramId;
 }
 

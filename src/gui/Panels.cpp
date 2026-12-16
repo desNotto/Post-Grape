@@ -128,21 +128,26 @@ void ModulePanel::paint (juce::Graphics& g)
 
 // ================================================================ EQ
 EqPanel::EqPanel (juce::AudioProcessorValueTreeState& s, std::function<double()> sampleRate)
-    : ModulePanel (s, "eq", "Bus EQ", juce::String::fromUTF8 ("TPT SVF \xc2\xb7 64-BIT \xc2\xb7 MIN-PHASE"), "eq_on", true),
+    : ModulePanel (s, "eq", "Bus EQ", "", "eq_on", true),
       display (s, std::move (sampleRate)),
-      freq (s, params::bandId (0, "freq"), "FREQ"), gain (s, params::bandId (0, "gain"), "GAIN"), q (s, params::bandId (0, "q"), "Q"),
-      hp (s, "eq_hp", "HPF"), lp (s, "eq_lp", "LPF"), out (s, "eq_out", "OUTPUT")
+      freq (s, params::bandId (0, "freq"), "FREQ"), gain (s, params::bandId (0, "gain"), "GAIN x10"), q (s, params::bandId (0, "q"), "Q x10"),
+      hp (s, "eq_hp", "LOW CUT"), lp (s, "eq_lp", "HIGH CUT"), out (s, "eq_out", "TRIM x10")
 {
     for (juce::Component* c : { (juce::Component*) &display, (juce::Component*) &bandSel, (juce::Component*) &target,
-                                (juce::Component*) &type, (juce::Component*) &slope, (juce::Component*) &freq, (juce::Component*) &gain,
+                                (juce::Component*) &phase, (juce::Component*) &os, (juce::Component*) &slope, (juce::Component*) &freq, (juce::Component*) &gain,
                                 (juce::Component*) &q, (juce::Component*) &hp, (juce::Component*) &lp, (juce::Component*) &out })
         addBody (*c);
 
     slope.bind (s, "eq_hp_slope");
     bandSel.setHints ({ "band", "band", "band", "band" }, "BAND");
     target.setHints ({ "tgt0", "tgt1", "tgt2" });
-    type.setHints ({ "type0", "type1", "type2", "type3" });
-    slope.setHints ({ "slope0", "slope1" }, "HPF");
+    target.bind (s, "eq_view");
+    target.onChange = [this] (int) { selectBand (band); };
+    phase.bind (s, "eq_phase");
+    os.bind (s, "eq_os");
+    phase.setHints ({ "minimum", "linear" });
+    os.setHints ({ "eqos", "eqos", "eqos" });
+    slope.setHints ({ "slope0", "slope1" }, "CUT");
     setHint (display, "eqgraph", "EQ GRAPH");
     bandSel.onChange = [this] (int b) { selectBand (b); };
     display.onSelectBand = [this] (int b) { selectBand (b); };
@@ -154,63 +159,79 @@ void EqPanel::selectBand (int b)
     band = juce::jlimit (0, 3, b);
     bandSel.setSelected (band, false);
     display.setSelectedBand (band);
-    freq.bind (params::bandId (band, "freq"));
-    gain.bind (params::bandId (band, "gain"));
-    q.bind (params::bandId (band, "q"));
-    target.bind (apvts, params::bandId (band, "target"));
-    type.bind (apvts, params::bandId (band, "type"));
-    freq.setLabel ("FREQ " + juce::String (band + 1));
-    gain.setLabel ("GAIN " + juce::String (band + 1));
-    q.setLabel ("Q " + juce::String (band + 1));
+    bank = target.getSelected();
+    const int id = band + bank*4;
+    freq.bind (params::bandId (id, "freq"));
+    gain.bind (params::bandId (id, "gain"));
+    q.bind (params::bandId (id, "q"));
+    display.refresh();
 }
 
 void EqPanel::refresh()
 {
     ModulePanel::refresh();
+    if (bank != target.getSelected()) selectBand (band);
     display.refresh();
 }
 
 void EqPanel::layoutBody (juce::Rectangle<int> b)
 {
-    const float d = 52.0f * z, gap = 8.0f * z;
-    const auto rs = rowSize ({ &freq, &gain, &q }, d, z, gap);
-    auto right = b.removeFromRight (rs.x + juce::roundToInt (10.0f * z));
-    b.removeFromRight (juce::roundToInt (10.0f * z));
+    auto px = [this] (float x) { return juce::roundToInt (x*z); };
+    for (auto* control : { &target, &phase, &os, &bandSel, &slope }) control->setZ (z);
+    const int h = slope.preferredHeight();
+    auto header = juce::Rectangle<int> (px (127), px (11), b.getRight()-px (135), h);
+    const int gap = px (10);
+    const int space = header.getWidth()-2*gap;
+    target.setBounds (header.removeFromLeft (space*39/100));
+    header.removeFromLeft (gap);
+    phase.setBounds (header.removeFromLeft (space*34/100));
+    header.removeFromLeft (gap);
+    os.setBounds (header);
 
-    // Right column: band knobs, filter knobs, HPF slope.
-    for (auto* s : { &bandSel, &target, &type, &slope })
-        s->setZ (z);
-    const int segH = slope.preferredHeight();
-    const int colH = rs.y * 2 + juce::roundToInt (6.0f * z) + segH + juce::roundToInt (8.0f * z);
-    int y = right.getY() + juce::jmax (0, (right.getHeight() - colH) / 2);
-    y += layoutRow ({ &freq, &gain, &q }, right, y, d, gap) + juce::roundToInt (6.0f * z);
-    y += layoutRow ({ &hp, &lp, &out }, right, y, d, gap) + juce::roundToInt (8.0f * z);
-    const int sw = slope.preferredWidth();
-    slope.setBounds (hp.getBounds().getCentreX() - juce::roundToInt (16.0f * z), y, sw, segH);
-
-    // Left: display + selector row.
-    auto ctl = b.removeFromBottom (segH);
-    b.removeFromBottom (juce::roundToInt (6.0f * z));
+    const int cell = px (78);
+    auto right = b.removeFromRight (3*cell);
+    b.removeFromRight (gap);
+    slope.setBounds (right.removeFromBottom (h).removeFromLeft (2*cell));
+    bandSel.setBounds (b.removeFromBottom (h));
     display.setZ (z);
-    display.setBounds (b);
-    int x = ctl.getX();
-    for (auto* s : { &bandSel, &target, &type })
+    display.setBounds (b.withTrimmedBottom (px (5)));
+    const int mid = right.getCentreY();
+    divider = {right.getX()+gap, mid-px (8), right.getWidth()-2*gap, px (16)};
+    const float d = juce::jlimit (32.f, 54.f, right.getHeight()/z*0.5f-45.f)*z;
+    int i = 0;
+    for (auto* k : { &freq, &gain, &q, &hp, &lp, &out })
     {
-        const int w = s->preferredWidth();
-        s->setBounds (x, ctl.getY(), w, segH);
-        x += w + juce::roundToInt (8.0f * z);
+        k->setGeometry (d, z);
+        const auto sz = k->preferredSize();
+        k->setBounds (0, 0, sz.x, sz.y);
+        k->setCentrePosition (right.getX()+cell*(2*(i%3)+1)/2,
+                              mid + (i < 3 ? -1 : 1)*(right.getHeight()/4+px (4)));
+        ++i;
     }
 }
 
+void EqPanel::paintOverChildren (juce::Graphics& g)
+{
+    g.setColour (col::line2);
+    const int mid = divider.getCentreX(), half = juce::roundToInt (38*z);
+    g.drawHorizontalLine (divider.getCentreY(), (float) divider.getX(), (float) (mid-half));
+    g.drawHorizontalLine (divider.getCentreY(), (float) (mid+half), (float) divider.getRight());
+    g.setColour (col::plum);
+    g.setFont (font (10*z, Weight::Black));
+    g.drawText ("POST EQ", divider, juce::Justification::centred);
+}
+
 // ================================================================ Compressor
-CompPanel::CompPanel (juce::AudioProcessorValueTreeState& s, std::atomic<float>& grDb)
+CompPanel::CompPanel (juce::AudioProcessorValueTreeState& s, pg::BusComp& compressor)
     : ModulePanel (s, "comp", "Bus Compressor", "LOW BAND ONLY", "comp_on"),
       split (s, "comp_split", "SPLIT", true), thresh (s, "comp_thresh", "THRESH", true), ratio (s, "comp_ratio", "RATIO"),
       makeup (s, "comp_makeup", "MAKEUP"), attack (s, "comp_attack", "ATTACK"), release (s, "comp_release", "RELEASE"),
-      sc (s, "comp_sc", "SC HPF"), link (s, "comp_link", "LINK"), grSource (grDb)
+      sc (s, "comp_sc", "SC HPF"), link (s, "comp_link", "LINK"), scope (compressor)
 {
     for (auto* k : { &split, &thresh, &ratio, &makeup, &attack, &release, &sc, &link })
         addBody (*k);
+    addBody (scope);
+    setHint (scope, "compscope", "LOW BAND");
     addBody (gr);
     setHint (gr, "compgr", "GR");
 }
@@ -218,7 +239,15 @@ CompPanel::CompPanel (juce::AudioProcessorValueTreeState& s, std::atomic<float>&
 void CompPanel::refresh()
 {
     ModulePanel::refresh();
-    grShown = ballistic (grShown, grSource.load());
+    const auto& src = scope.source;
+    const auto pos = src.cursor.load();
+    float peak = 0;
+    for (unsigned i = 1; i <= 4; ++i)
+        peak = std::max (peak, (float) (src.history[(pos + src.size - i) % src.size].load() >> 20) / 10);
+    grShown = scope.getAlpha() < 0.5f ? 0 : ballistic (grShown, peak);
+    scope.threshold = apvts.getRawParameterValue ("comp_thresh")->load();
+    scope.reduction = grShown;
+    scope.repaint();
     gr.setValue (grShown / 12.0f);
 }
 
@@ -228,13 +257,75 @@ void CompPanel::layoutBody (juce::Rectangle<int> b)
     gr.setBounds (m.withTrimmedTop (juce::roundToInt (4.0f * z)).withTrimmedBottom (juce::roundToInt (4.0f * z)));
     b.removeFromRight (juce::roundToInt (8.0f * z));
 
-    const float d1 = 58.0f * z, d2 = 46.0f * z, gap = 10.0f * z;
-    const auto r1 = rowSize ({ &split, &thresh, &ratio, &makeup }, d1, z, gap);
-    const auto r2 = rowSize ({ &attack, &release, &sc, &link }, d2, z, gap);
-    const int total = r1.y + r2.y + juce::roundToInt (8.0f * z);
-    int y = b.getY() + juce::jmax (0, (b.getHeight() - total) / 2);
-    y += layoutRow ({ &split, &thresh, &ratio, &makeup }, b, y, d1, gap) + juce::roundToInt (8.0f * z);
-    layoutRow ({ &attack, &release, &sc, &link }, b, y, d2, gap);
+    const float d = juce::jlimit (32.f, 48.f, b.getHeight() / z * 0.18f) * z;
+    const int row = juce::roundToInt (d + 35*z);
+    scope.scale = z;
+    scope.setBounds (b.removeFromTop (b.getHeight() - 2*row - juce::roundToInt (5*z)));
+    int index = 0;
+    for (auto* k : { &split, &thresh, &ratio, &makeup, &attack, &release, &sc, &link })
+    {
+        k->setGeometry (d, z);
+        const auto sz = k->preferredSize();
+        k->setBounds (0, 0, sz.x, sz.y);
+        k->setCentrePosition (b.getX() + b.getWidth() * (2*(index%4)+1)/8,
+                              b.getBottom() - row * (2-index/4) + row/2);
+        ++index;
+    }
+}
+
+void CompPanel::Scope::paint (juce::Graphics& g)
+{
+    auto box = getLocalBounds().toFloat().reduced (1);
+    g.setColour (col::screenTop);
+    g.fillRoundedRectangle (box, 8*scale);
+    g.setColour (col::line2);
+    g.drawRoundedRectangle (box, 8*scale, 1);
+    auto area = box.reduced (7*scale, 4*scale);
+    auto top = area.removeFromTop (15*scale);
+    g.setFont (font (11*scale, Weight::Black));
+    auto label = [&] (juce::Colour c, juce::String t, float w) {
+        g.setColour (c);
+        g.drawText (t, top.removeFromLeft (w*scale), juce::Justification::centredLeft);
+    };
+    label (col::purple, "IN", 23);
+    label (col::hot, "OUT", 34);
+    label (col::teal, "THR " + juce::String (threshold, 1), 75);
+    g.setColour (col::deep);
+    g.drawText ("GR " + juce::String (reduction, 1) + " dB", top, juce::Justification::centredRight);
+    const auto y = [&] (float db) { return area.getBottom() - area.getHeight() * (db+60)/72; };
+    g.setColour (col::grid);
+    for (int db = -48; db <= 0; db += 12)
+        g.drawHorizontalLine (juce::roundToInt (y ((float) db)), area.getX(), area.getRight());
+    for (int i = 1; i < 6; ++i)
+        g.drawVerticalLine ((int) (area.getX()+area.getWidth()*i/6), area.getY(), area.getBottom());
+    juce::Path input, output;
+    const auto pos = source.cursor.load();
+    for (unsigned i = 0; i < source.size; ++i)
+    {
+        const auto point = source.history[(pos+i)%source.size].load (std::memory_order_relaxed);
+        const float x = area.getX() + area.getWidth() * i / (source.size-1);
+        auto add = [&] (juce::Path& path, unsigned value) {
+            float h = y ((float) (value & 1023) / 10 - 60);
+            if (i == 0) path.startNewSubPath (x, h);
+            else path.lineTo (x, h);
+        };
+        add (input, point);
+        add (output, point >> 10);
+    }
+    auto trace = [&] (juce::Path& path, juce::Colour colour) {
+        g.setColour (colour);
+        g.strokePath (path, juce::PathStrokeType (1.4f*scale));
+        path.lineTo (area.getBottomRight());
+        path.lineTo (area.getBottomLeft());
+        path.closeSubPath();
+        g.setColour (colour.withAlpha (0.15f));
+        g.fillPath (path);
+    };
+    trace (input, col::purple);
+    trace (output, col::hot);
+    g.setColour (col::teal);
+    const float dash[] { 4*scale, 3*scale };
+    g.drawDashedLine ({area.getX(), y (threshold), area.getRight(), y (threshold)}, dash, 2, 1.2f);
 }
 
 // ================================================================ Wider
@@ -260,7 +351,7 @@ void WiderPanel::layoutBody (juce::Rectangle<int> b)
     const int mh = juce::jmin (m.getHeight() - juce::roundToInt (18.0f * z), juce::roundToInt (110.0f * z));
     corrMeter.setBounds (m.getCentreX() - juce::roundToInt (9.0f * z), m.getY() + (m.getHeight() - mh - juce::roundToInt (14.0f * z)) / 2,
                          juce::roundToInt (18.0f * z), mh);
-    const float d = 50.0f * z, gap = 6.0f * z;
+    const float d = 50.0f * z, gap = 10.0f * z;
     const auto rs = rowSize ({ &width, &air, &cut }, d, z, gap);
     layoutRow ({ &width, &air, &cut }, b, b.getY() + (b.getHeight() - rs.y) / 2, d, gap);
 }
@@ -328,7 +419,7 @@ void PanPanel::layoutBody (juce::Rectangle<int> b)
 
 // ================================================================ Lofi
 LofiPanel::LofiPanel (juce::AudioProcessorValueTreeState& s)
-    : ModulePanel (s, "lofi", "Lofi", "AUTOMATE ON / OFF", "lofi_on"),
+    : ModulePanel (s, "lofi", "Lofi", "AUTOMATE", "lofi_on"),
       mix (s, "lofi_mix", "MIX"), tone (s, "lofi_tone", "TONE"), bits (s, "lofi_bits", "BITS"), rate (s, "lofi_rate", "RATE"),
       noise (s, "lofi_noise", "NOISE"), wobble (s, "lofi_wobble", "WOBBLE"), drive (s, "lofi_drive", "DRIVE")
 {
@@ -352,14 +443,14 @@ void LofiPanel::resized()
     noiseGate.setZ (z);
     const float titleW = textWidth (font (13.0f * z, Weight::Black).withExtraKerningFactor (0.12f), "LOFI");
     const int h = juce::roundToInt (20.0f * z);
-    noiseGate.setBounds (juce::roundToInt (54.0f * z + titleW + 14.0f * z), juce::roundToInt ((9.0f + 14.0f) * z) - h / 2,
+    noiseGate.setBounds (juce::roundToInt (54.0f * z + titleW + 8.0f * z), juce::roundToInt ((9.0f + 14.0f) * z) - h / 2,
                          noiseGate.preferredWidth(), h);
 }
 
 void LofiPanel::layoutBody (juce::Rectangle<int> b)
 {
-    const float d = 42.0f * z, gap = 6.0f * z;
-    auto left = b.removeFromLeft (juce::roundToInt (122.0f * z));
+    const float d = 42.0f * z, gap = 4.0f * z;
+    auto left = b.removeFromLeft (juce::roundToInt (114.0f * z));
     b.removeFromLeft (juce::roundToInt (6.0f * z));
 
     // Left column: switch, label, mix.
@@ -521,24 +612,26 @@ void AutoGainPanel::refresh()
 
 void AutoGainPanel::layoutBody (juce::Rectangle<int> b)
 {
-    const float d = 42.0f * z, gap = 8.0f * z;
     detect.setZ (z);
     hold.setZ (z);
-    const int segH = detect.preferredHeight();
-    auto bottom = b.removeFromBottom (segH);
-    b.removeFromBottom (juce::roundToInt (6.0f * z));
-    const int dw = detect.preferredWidth(), hw = hold.preferredWidth(), g6 = juce::roundToInt (6.0f * z);
-    int x = bottom.getCentreX() - (dw + g6 + hw) / 2;
-    detect.setBounds (x, bottom.getY(), dw, segH);
-    hold.setBounds (x + dw + g6, bottom.getY(), hw, segH);
-
-    const auto rs = rowSize ({ &speed, &range, &trim }, d, z, gap);
-    layoutRow ({ &speed, &range, &trim }, b, b.getBottom() - rs.y, d, gap);
-    b.removeFromBottom (rs.y + juce::roundToInt (4.0f * z));
-
-    const int mw = juce::roundToInt (18.0f * z);
-    meter.setBounds (b.getX() + juce::roundToInt (4.0f * z), b.getY(), mw, juce::jmax (10, b.getHeight()));
-    readArea = b.withTrimmedLeft (mw + juce::roundToInt (14.0f * z));
+    const int gap = juce::roundToInt (4*z);
+    const int w = b.getWidth()/3;
+    auto bottom = b.removeFromBottom (detect.preferredHeight());
+    detect.setBounds (bottom.removeFromLeft (w*2).reduced (gap, 0));
+    hold.setBounds (bottom.reduced (gap, 0));
+    b.removeFromBottom (gap);
+    const float d = juce::jlimit (30.f, 44.f, b.getHeight()/z-82.f)*z;
+    int i = 0;
+    for (auto* k : { &speed, &range, &trim })
+    {
+        k->setGeometry (d, z);
+        const auto sz = k->preferredSize();
+        k->setBounds (b.getX()+w*i+(w-sz.x)/2, b.getBottom()-sz.y, sz.x, sz.y);
+        ++i;
+    }
+    b.setBottom (speed.getY()-gap);
+    meter.setBounds (b.removeFromBottom (juce::roundToInt (12*z)).reduced (gap*3, 0));
+    readArea = b;
 }
 
 void AutoGainPanel::paintOverChildren (juce::Graphics& g)
@@ -550,18 +643,18 @@ void AutoGainPanel::paintOverChildren (juce::Graphics& g)
     const juce::String minus = juce::String::fromUTF8 ("\xe2\x88\x92");
     auto fmt = [&] (float v) { return (v < -0.05f ? minus : juce::String()) + juce::String (std::abs (v), 1); };
 
-    const float bigH = 20.0f * z, smallH = 10.5f * z;
+    const float bigH = juce::jmin (18*z, r.getHeight()*0.43f), smallH = bigH*0.61f;
     const float total = bigH * 1.3f + smallH * 1.5f;
     const float y = r.getCentreY() - total * 0.5f;
     g.setColour (col::deep.withAlpha (a));
     g.setFont (font (bigH, Weight::Black));
     const juce::String gainText = on ? ((shownGain > 0.05f ? "+" : "") + fmt (shownGain) + " dB") : juce::String ("OFF");
-    g.drawText (gainText, juce::Rectangle<float> (r.getX(), y, r.getWidth(), bigH * 1.3f), juce::Justification::centredLeft, false);
+    g.drawText (gainText, juce::Rectangle<float> (r.getX(), y, r.getWidth(), bigH * 1.3f), juce::Justification::centred, false);
     g.setColour (col::muted.withAlpha (a));
     g.setFont (font (smallH, Weight::Bold));
     const juce::String unit = lufs ? " LUFS" : " dB";
     const juce::String io = (inLvl < -90.0f || ! on) ? juce::String::fromUTF8 ("IN \xe2\x80\x94 \xc2\xb7 OUT \xe2\x80\x94")
                                                     : "IN " + fmt (inLvl) + juce::String::fromUTF8 (" \xc2\xb7 OUT ") + fmt (outLvl) + unit;
-    g.drawText (io, juce::Rectangle<float> (r.getX(), y + bigH * 1.3f, r.getWidth(), smallH * 1.5f), juce::Justification::centredLeft, false);
+    g.drawText (io, juce::Rectangle<float> (r.getX(), y + bigH * 1.3f, r.getWidth(), smallH * 1.5f), juce::Justification::centred, false);
 }
 } // namespace pg::ui

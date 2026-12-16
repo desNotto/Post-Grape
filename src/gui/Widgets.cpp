@@ -249,6 +249,8 @@ std::vector<float> Segmented::itemWidths() const
     const auto f = font (11.0f * z, Weight::ExtraBold);
     for (const auto& s : items)
         w.push_back (textWidth (f, s) * 1.06f + 20.0f * z);
+    if (items[0] == "LUFS" || items[0] == "12 dB/oct" || items[0] == "1 LOW SHELF")
+        std::fill (w.begin(), w.end(), *std::max_element (w.begin(), w.end()));
     return w;
 }
 
@@ -285,6 +287,8 @@ void Segmented::paint (juce::Graphics& g)
         if (i == selected)
         {
             g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff3a6d6), 0, r.getY(), juce::Colour (0xffd873b4), 0, r.getBottom(), false));
+            if (items[0] == "STEREO" && i > 0)
+                g.setColour (juce::Colour (i == 1 ? 0xffee7922 : 0xff3876d8));
             g.fillRect (cell);
         }
         g.setColour (i == selected ? juce::Colours::white : col::muted);
@@ -650,22 +654,16 @@ void GainMeter::setValue (float db, float rangeDb)
 void GainMeter::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (0.5f);
-    const float rad = r.getWidth() * 0.5f;
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff3e3ef), 0, r.getY(), juce::Colour (0xffead6e6), 0, r.getBottom(), false));
+    const float mid = r.getCentreX(), rad = r.getHeight()*0.5f;
+    g.setColour (col::win);
     g.fillRoundedRectangle (r, rad);
     g.setColour (col::line2);
-    g.drawRoundedRectangle (r, rad, 1.0f);
-    const float mid = r.getCentreY();
-    g.fillRect (r.getX(), mid - 0.75f, r.getWidth(), 1.5f);
-
-    const float h = juce::jlimit (0.0f, 1.0f, std::abs (value) / range) * (r.getHeight() * 0.5f - 3.0f);
-    if (h > 0.5f)
-    {
-        auto bar = juce::Rectangle<float> (r.getX() + 3.0f, value >= 0.0f ? mid - h : mid, r.getWidth() - 6.0f, h);
-        g.setColour (col::pink2.withAlpha (0.4f));
-        g.fillRoundedRectangle (bar.expanded (1.5f), 4.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff3a6d6), 0, bar.getY(), juce::Colour (0xffd873b4), 0, bar.getBottom(), false));
-        g.fillRoundedRectangle (bar, 3.5f);
-    }
+    g.drawRoundedRectangle (r, rad, 1);
+    const float width = juce::jlimit (0.f, 1.f, std::abs (value)/range)*(r.getWidth()/2-2);
+    g.setColour (value >= 0 ? col::hot : col::purple);
+    if (width > 0.5f)
+        g.fillRoundedRectangle (value >= 0 ? mid : mid-width, r.getY()+2, width, r.getHeight()-4, 3);
+    g.setColour (col::plum);
+    g.fillRect (mid-0.5f, r.getY(), 1.f, r.getHeight());
 }
 } // namespace pg::ui
