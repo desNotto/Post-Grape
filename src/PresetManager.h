@@ -41,6 +41,8 @@ public:
 
     // Called when the list or the current preset changes (message thread).
     std::function<void()> onChange;
+    std::function<float()> readCorrection;
+    std::function<void(float)> restoreCorrection;
 
     // Call from the processor after setStateInformation.
     void stateRestored();

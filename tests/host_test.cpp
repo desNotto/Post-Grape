@@ -45,6 +45,29 @@ static void runTests()
     check (plugin->getLatencySamples() == 0, "reported latency 0 samples");
     check (plugin->getParameters().size() > 60, "parameters: " + juce::String (plugin->getParameters().size()));
 
+    int checked = 0;
+    bool integers = true;
+    for (auto* p : plugin->getParameters())
+    {
+        const auto name = p->getName (128);
+        if (name == "Limiter Output" || name == "Limiter Ceiling")
+        {
+            bool foundOutput = true;
+            for (int i = 0; i <= 120; ++i)
+            {
+                auto expected = i == 0 ? juce::String ("0 dB") : juce::String (-i / 10.0, 2) + " dB";
+                foundOutput &= p->getText (1.0f - i / 120.0f, 64) == expected;
+            }
+            check (foundOutput, name + " all 121 levels");
+            ++checked;
+        }
+        else if (! name.containsIgnoreCase ("look"))
+            for (int i = 0; i <= 137; ++i)
+                integers &= ! p->getText (i / 137.0f, 64).containsChar ('.');
+    }
+    check (checked == 2, "Both limiter controls found");
+    check (integers, "Integer knob text across ranges");
+
     juce::AudioBuffer<float> buffer (2, 256);
     juce::MidiBuffer midi;
     double inSum = 0.0, outSum = 0.0;
@@ -79,7 +102,7 @@ static void runTests()
         for (int i = 1; i <= 4; ++i)
         {
             const auto prefix = juce::String ("EQ ") + bank + " " + juce::String (i);
-            check (findParam (prefix + " Freq") && findParam (prefix + " Gain (0.1 dB)") &&
+            check (findParam (prefix + " Freq") && findParam (prefix + " Gain") &&
                    findParam (prefix + " Q x10"), prefix);
         }
     check (findParam ("EQ Phase") && findParam ("EQ Oversampling") && findParam ("EQ Edit"),

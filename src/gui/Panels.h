@@ -173,8 +173,7 @@ private:
     GainMeter meter;
     Knob speed, range, trim;
     Segmented detect { { "LUFS", "RMS" } };
-    PillToggle hold { "HOLD" };
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> holdAttachment;
+    PillToggle autoButton { "AUTO" };
     juce::Rectangle<int> readArea;
     float shownGain = 0.0f, inLvl = -100.0f, outLvl = -100.0f;
 };

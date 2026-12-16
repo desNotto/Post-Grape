@@ -452,6 +452,7 @@ int main()
         };
         auto runEngine = [&] (EngineSettings s, std::vector<double>& L, std::vector<double>& R) {
             Engine e; e.setSettings (s); e.setSampleRate (fs); e.prepare (fs, 512);
+            e.ag.requestMatch();
             for (int pos = 0; pos < n; pos += 512)
             {
                 const int len = std::min (512, n - pos);
@@ -504,6 +505,10 @@ int main()
             AutoGainSettings s;
             ag.setSettings (s);
             ag.prepare (fs, 512);
+            ag.requestMatch();
+            std::vector<double> quiet (512);
+            for (int j = 0; j < 400; ++j) ag.process (quiet.data(), quiet.data(), 512);
+            check (ag.measuring(), "AUTO waits through silence", ag.measuring());
             std::vector<double> l (L.begin(), L.begin() + (int) fs * 5), r (R.begin(), R.begin() + (int) fs * 5);
             std::vector<double> inl = l, inr = r;
             for (auto& v : l) v *= 0.5; // processed signal is 6 dB quieter
@@ -522,6 +527,17 @@ int main()
             }
             check (std::abs (ag.matchedGainDb() - before) < 0.01, "Auto-Gain: gain holds in silence (dB change)", ag.matchedGainDb() - before);
             check (std::abs (before - 6.02) < 0.5, "Auto-Gain: -6 dB processed signal, matched gain (dB)", before);
+            check (! ag.measuring(), "AUTO finished", ag.measuring());
+            for (int j = 0; j < 400; ++j)
+            {
+                std::fill (z.begin(), z.end(), 0.1);
+                std::fill (z2.begin(), z2.end(), 0.1);
+                ag.setInput (inl.data(), inr.data());
+                ag.process (z.data(), z2.data(), 512);
+            }
+            check (ag.matchedGainDb() == before, "AUTO fixed after signal change", ag.matchedGainDb());
+            ag.reset();
+            check (std::abs (ag.matchedGainDb() - before) < 0.001, "AUTO survives reset", ag.matchedGainDb());
         }
     }
 

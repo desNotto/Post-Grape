@@ -13,6 +13,8 @@ PostGrapeProcessor::PostGrapeProcessor()
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
             apvts.addParameterListener (rp->paramID, this);
     reader.read (settings);
+    presets.readCorrection = [this] { return engine.ag.correction(); };
+    presets.restoreCorrection = [this] (float db) { engine.ag.restore (db); };
     engine.setSettings (settings);
 }
 
@@ -103,6 +105,7 @@ juce::AudioProcessorEditor* PostGrapeProcessor::createEditor() { return new Post
 void PostGrapeProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
+    state.setProperty ("agCorrection", engine.ag.correction(), nullptr);
     state.setProperty ("uiScale", uiScale, nullptr);
     state.setProperty ("uiWidth", uiWidth, nullptr);
     state.setProperty ("uiHeight", uiHeight, nullptr);
@@ -121,6 +124,7 @@ void PostGrapeProcessor::setStateInformation (const void* data, int sizeInBytes)
     uiHeight = (int) tree.getProperty ("uiHeight", 856);
     pg::params::migrateEq (tree);
     apvts.replaceState (tree);
+    engine.ag.restore ((float) tree.getProperty ("agCorrection", 0));
 
     juce::MessageManager::callAsync ([safe = juce::WeakReference<PostGrapeProcessor> (this)] {
         if (safe != nullptr)

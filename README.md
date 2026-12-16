@@ -50,12 +50,12 @@ STEREO (pink) processes both channels. MID (orange) processes the sum. SIDE (blu
 |---|---|---|
 | LOW SHELF / LOW MID / HIGH MID / HIGH SHELF | 60–100 / 250–450 / 2500–5000 / 10000–16000 Hz | Select the low shelf, one of two bell filters or the high shelf. |
 | FREQ | 1 Hz steps | Set the frequency. Drag a point horizontally. |
-| GAIN x10 | −30…30 | Each step is 0.1 dB. A value of 5 gives +0.5 dB. Drag vertically. Double-click to reset the gain. |
+| GAIN | −3…3 | Each step is 1 dB. Drag vertically. Double-click to reset the gain. |
 | Q x10 | 4…15 | Set Q from 0.4 to 1.5. Use the mouse wheel to adjust Q. |
 | MINIMUM / LINEAR | 0 / 5120 samples | Use MINIMUM for live play. LINEAR adds approximately 107 ms at 48 kHz. Limiter lookahead adds more delay. |
 | 2x / 4x / 8x | Processing rate | Select the filter rate. LINEAR uses the frequency response at this rate. |
 | LOW CUT / HIGH CUT | 20–30 / 6000–20000 Hz | Cut low and high frequencies after all bands. Select a common slope of 12 or 18 dB per octave. |
-| TRIM x10 | −120…120 | Adjust the EQ output from −12 to +12 dB in steps of 0.1 dB. |
+| TRIM | −12…12 | Adjust the EQ output from −12 to +12 dB in steps of 1 dB. |
 
 Save a copy of the project before the update. Check automation and old presets. The new ranges limit old values. Narrow notch filters are no longer available.
 
@@ -72,7 +72,7 @@ Thus the low end stays tight and the attack of the pick stays open.
 | THRESH | −48 … 0 dB | Threshold. The compressor starts to operate when the low band is louder than this level. 0 dB = almost no compression. |
 | RATIO | 1:1 – 20:1 | Amount of compression above the threshold. 1:1 = no compression. The knee is soft (6 dB). |
 | MAKEUP | 0 … +12 dB | Adds gain to the low band after the compression. |
-| ATTACK | 0.1 – 100 ms | Time for the compressor to start the gain reduction. A short time catches the pick attack of the low band. |
+| ATTACK | 1 – 100 ms | Time for the compressor to start the gain reduction. A short time catches the pick attack of the low band. |
 | RELEASE | 10 – 1000 ms | Time for the compressor to stop the gain reduction. |
 | SC HPF | OFF, 20 – 300 Hz | High-pass filter in the detector (sidechain). The detector ignores the frequencies below this value. Use it when the lowest notes cause too much compression. |
 | LINK | 0 – 100 % | Stereo link. 100 %: the same gain reduction on the left and right channels (the stereo image stays stable). 0 %: each channel has its own gain reduction. |
@@ -147,10 +147,10 @@ The release is program dependent. Thus there is no distortion of the low frequen
 |---------|-------|----------|
 | GAIN | 0 … +18 dB | Input gain. More gain = louder sound and more limiting. |
 | SOFT CLIP | 0 – 100 % | Amount of soft clipping before the limiter. The clip makes the peaks round. Then the limiter has less work. 0 % = no clipping. |
-| CEILING | −12 … 0 dBTP | Maximum output level (true peak). The default is −0.3 dBTP. |
+| CEILING | −12 … 0 dBTP | Maximum output level (true peak). The default is −0.30 dBTP. Each step is 0.10 dB. |
 | RELEASE | 5 – 500 ms | Base release time of the limiter. |
 | ADAPT | 0 – 100 % | Program-dependent release. When the gain reduction is long, the release becomes slower (up to 5.5 times). This prevents low-frequency distortion and pumping. |
-| OUTPUT | −12 … 0 dB | Output level after the limiter. |
+| OUTPUT | −12 … 0 dB | Set the output in 0.10 dB steps. All knobs except OUTPUT and CEILING use whole numbers. |
 | LOOKAHEAD | LIVE 0 / 1.5 ms / 5 ms | LIVE 0: no latency (for live play). The sample peak never goes above the ceiling. On very sharp transients, the true peak can be a little higher. 1.5 ms and 5 ms: exact true-peak limiting with latency. The plugin reports the latency to the DAW. Use these modes for mixing and export. |
 | OVERSAMPLING | 4× / 8× / 16× | Oversampling factor. A higher factor gives more accurate peaks and less aliasing. It also uses more CPU. |
 | Display | — | Gray area: input signal. Pink area: output signal. Dark line: gain reduction (top = 0 dB). Dashed lines: ceiling. |
@@ -159,23 +159,22 @@ The release is program dependent. Thus there is no distortion of the low frequen
 ### 4.8 Auto-Gain
 
 **Function.** The Auto-Gain is the last module. It measures the loudness at the plugin input (before all modules) and at the plugin output.
-It sets the output loudness equal to the input loudness.
-Use it for a fair A/B comparison: when you turn modules on and off, the loudness stays the same. Thus you hear the change of the tone, not the change of the level.
+Press AUTO to measure once. The correction stays fixed until you measure again.
 The module has zero latency. The default is off.
 
 | Control | Range | Function |
 |---------|-------|----------|
-| SPEED | 0.3 – 10 s | Time to follow a loudness change. Long time = smooth gain, no "breathing". Short time = fast follow, but the gain can follow the dynamics of the riff. |
+| SPEED | 1 – 10 s | Set the measurement duration. Pauses do not count. |
 | RANGE | 0 – 24 dB | Maximum gain correction (up and down). 0 dB = no correction. |
 | TRIM | −12 … +12 dB | Offset after the matching. 0 dB = equal loudness. +2 dB = the output is 2 dB louder than the input. |
 | LUFS / RMS | — | Loudness measurement. LUFS: K-weighting, as the ear hears (recommended). RMS: plain signal energy, the low end has more weight. |
-| HOLD | OFF / ON | Freezes the current gain. Play the riff, wait until the gain is stable, then push HOLD. Then you hear the real level change of the knobs. |
-| Gain meter | — | Gain that the module applies now. Up = boost, down = cut. Under the value: input and output loudness. |
+| AUTO | Press | Enable the module and reset TRIM to zero. Play the riff until the button light goes out. Press again to start a new measurement. |
+| Gain meter | — | Gain that the module applies now. Right = boost, left = cut. Under the value: input and output loudness. |
 
 Notes:
 - In silence (input below −60 dB), the gain does not change.
 - A boost never pushes the peaks above the limiter ceiling (or above 0 dBFS when the limiter is off).
-- With Auto-Gain on, the limiter GAIN knob does not change the loudness. This is correct: you hear only the change of the density.
+- The project and user presets store the last completed correction.
 
 ## 5. Header
 
@@ -287,12 +286,12 @@ STEREO (розовый) обрабатывает оба канала. MID (ор�
 |---|---|---|
 | LOW SHELF / LOW MID / HIGH MID / HIGH SHELF | 60–100 / 250–450 / 2500–5000 / 10000–16000 Гц | Выберите полку низа, одну из двух средних полос или полку верха. |
 | FREQ | Шаг 1 Гц | Задаёт частоту. Перетащите точку по горизонтали. |
-| GAIN x10 | −30…30 | Шаг 0,1 дБ. Значение 5 даёт +0,5 дБ. Перетащите точку по вертикали. Двойной щелчок сбрасывает усиление. |
+| GAIN | −3…3 | Шаг 1 дБ. Перетащите точку по вертикали. Двойной щелчок сбрасывает усиление. |
 | Q x10 | 4…15 | Добротность от 0,4 до 1,5. Используйте колесо мыши для настройки. |
 | MINIMUM / LINEAR | 0 / 5120 сэмплов | Выберите MINIMUM для игры. LINEAR добавляет около 107 мс при 48 кГц. Задержка лимитера добавляется отдельно. |
 | 2x / 4x / 8x | Частота обработки | В LINEAR используется характеристика фильтров на выбранной частоте. |
 | LOW CUT / HIGH CUT | 20–30 / 6000–20000 Гц | Ослабляют низ и верх после всех полос. Выберите общую крутизну 12 или 18 дБ/окт. |
-| TRIM x10 | −120…120 | Выходной уровень EQ от −12 до +12 дБ с шагом 0,1 дБ. |
+| TRIM | −12…12 | Выходной уровень EQ от −12 до +12 дБ с шагом 1 дБ. |
 
 Сохраните копию проекта перед обновлением. Проверьте автоматизацию и старые пресеты. Новые диапазоны ограничивают прежние значения. Узкие режекторные фильтры больше недоступны.
 
@@ -309,7 +308,7 @@ STEREO (розовый) обрабатывает оба канала. MID (ор�
 | THRESH | −48 … 0 дБ | Порог. Компрессор начинает работать, когда низкая полоса громче этого уровня. 0 дБ = компрессии почти нет. |
 | RATIO | 1:1 – 20:1 | Степень сжатия выше порога. 1:1 = компрессии нет. Колено мягкое (6 дБ). |
 | MAKEUP | 0 … +12 дБ | Добавляет усиление низкой полосе после компрессии. |
-| ATTACK | 0.1 – 100 мс | Время, за которое компрессор начинает снижать усиление. Короткое время ловит атаку медиатора в низкой полосе. |
+| ATTACK | 1 – 100 мс | Время, за которое компрессор начинает снижать усиление. Короткое время ловит атаку медиатора в низкой полосе. |
 | RELEASE | 10 – 1000 мс | Время, за которое компрессор прекращает снижать усиление. |
 | SC HPF | OFF, 20 – 300 Гц | Фильтр высоких частот в детекторе (сайдчейн). Детектор не реагирует на частоты ниже этого значения. Используйте его, когда самые низкие ноты дают слишком сильную компрессию. |
 | LINK | 0 – 100 % | Стерео-связь. 100 %: одинаковое снижение усиления в левом и правом каналах (стерео-картина стабильна). 0 %: у каждого канала своё снижение усиления. |
@@ -384,10 +383,10 @@ Mono-Maker убирает сигнал Side ниже частоты кроссо
 |---------|----------|---------|
 | GAIN | 0 … +18 дБ | Входное усиление. Больше усиления = громче звук и сильнее лимитирование. |
 | SOFT CLIP | 0 – 100 % | Степень мягкого клиппинга перед лимитером. Клиппер скругляет пики. Тогда лимитеру меньше работы. 0 % = клиппинга нет. |
-| CEILING | −12 … 0 dBTP | Максимальный выходной уровень (true peak). По умолчанию −0.3 dBTP. |
+| CEILING | −12 … 0 dBTP | Максимальный выходной уровень (true peak). По умолчанию −0,30 dBTP. Шаг 0,10 дБ. |
 | RELEASE | 5 – 500 мс | Базовое время восстановления лимитера. |
 | ADAPT | 0 – 100 % | Восстановление, зависящее от материала. Когда снижение усиления длится долго, восстановление становится медленнее (до 5.5 раза). Это предотвращает искажения низких частот и «качание». |
-| OUTPUT | −12 … 0 дБ | Выходной уровень после лимитера. |
+| OUTPUT | −12 … 0 дБ | Шаг 0,10 дБ. Все ручки, кроме OUTPUT и CEILING, принимают целые значения. |
 | LOOKAHEAD | LIVE 0 / 1.5 ms / 5 ms | LIVE 0: задержки нет (для игры вживую). Сэмпл-пик никогда не превышает потолок. На очень резких транзиентах true peak может быть немного выше. 1.5 ms и 5 ms: точное true-peak лимитирование с задержкой. Плагин сообщает задержку DAW. Используйте эти режимы для сведения и экспорта. |
 | OVERSAMPLING | 4× / 8× / 16× | Коэффициент оверсэмплинга. Больший коэффициент даёт более точные пики и меньше алиасинга. Он также сильнее нагружает процессор. |
 | Дисплей | — | Серая область: входной сигнал. Розовая область: выходной сигнал. Тёмная линия: снижение усиления (вверху = 0 дБ). Пунктирные линии: потолок. |
@@ -396,23 +395,22 @@ Mono-Maker убирает сигнал Side ниже частоты кроссо
 ### 4.8 Auto-Gain
 
 **Функция.** Auto-Gain — последний модуль. Он измеряет громкость на входе плагина (до всех модулей) и на выходе плагина.
-Модуль делает громкость выхода равной громкости входа.
-Используйте его для честного сравнения A/B: когда вы включаете и выключаете модули, громкость не меняется. Поэтому вы слышите изменение тембра, а не изменение уровня.
+Нажмите AUTO для разового замера. Поправка сохраняется до следующего замера.
 Задержки нет. По умолчанию модуль выключен.
 
 | Элемент | Диапазон | Функция |
 |---------|----------|---------|
-| SPEED | 0.3 – 10 с | Время, за которое усиление догоняет изменение громкости. Долго = плавное усиление без «дыхания». Быстро = быстрая реакция, но усиление может следовать за динамикой риффа. |
+| SPEED | 1 – 10 с | Задайте длительность замера. Паузы не учитываются. |
 | RANGE | 0 – 24 дБ | Максимальная коррекция усиления (вверх и вниз). 0 дБ = коррекции нет. |
 | TRIM | −12 … +12 дБ | Сдвиг после выравнивания. 0 дБ = равная громкость. +2 дБ = выход на 2 дБ громче входа. |
 | LUFS / RMS | — | Способ измерения громкости. LUFS: K-взвешивание, как слышит ухо (рекомендуется). RMS: чистая энергия сигнала, низ весит больше. |
-| HOLD | OFF / ON | Замораживает текущее усиление. Сыграйте рифф, подождите, пока усиление успокоится, и нажмите HOLD. Тогда слышно настоящее изменение уровня от ручек. |
-| Индикатор усиления | — | Усиление, которое модуль применяет сейчас. Вверх = подъём, вниз = срез. Под значением: громкость входа и выхода. |
+| AUTO | Нажатие | Включает модуль и обнуляет TRIM. Играйте рифф, пока кнопка не погаснет. Для нового замера нажмите ещё раз. |
+| Индикатор усиления | — | Усиление, которое модуль применяет сейчас. Вправо = подъём, влево = срез. Под значением: громкость входа и выхода. |
 
 Примечания:
 - В тишине (вход ниже −60 дБ) усиление не меняется.
 - Подъём никогда не выводит пики выше потолка лимитера (или выше 0 dBFS, если лимитер выключен).
-- При включённом Auto-Gain ручка GAIN лимитера не меняет громкость. Это правильно: вы слышите только изменение плотности.
+- Проект и пользовательские пресеты хранят последнюю измеренную поправку.
 
 ## 5. Верхняя панель
 

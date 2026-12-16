@@ -36,11 +36,11 @@ const std::map<juce::String, Text>& table()
         { "eqos", { "Select the EQ processing rate. Higher rates reduce frequency warping.", "Частота обработки EQ. Чем выше, тем меньше искажение частотной шкалы." } },
         // ---- Bus EQ
         { "eq_b_freq", { "Sets the frequency of the selected band in Hz.", "Задаёт частоту выбранной полосы в герцах." } },
-        { "eq_b_gain", { "Boost or cut in tenths of a dB. +5 means +0.5 dB.", "Подъём или срез в десятых долях дБ. +5 означает +0,5 дБ." } },
+        { "eq_b_gain", { "Boost or cut in 1 dB steps.", "Подъём или срез с шагом 1 дБ." } },
         { "eq_b_q", { "Q in tenths. 8 means Q = 0.8. Increase Q for a narrower bell.", "Добротность в десятых долях. 8 означает Q = 0,8. Чем выше Q, тем уже колокол." } },
         { "eq_hp", { "Cuts frequencies below this value after the four bands.", "Ослабляет низкие частоты после эквализации." } },
         { "eq_lp", { "Cuts frequencies above this value after the four bands.", "Ослабляет высокие частоты после эквализации." } },
-        { "eq_out", { "Output trim in tenths of a dB after both cuts.", "Уровень выхода EQ после обоих срезов в десятых долях дБ." } },
+        { "eq_out", { "Output trim in 1 dB steps after both cuts.", "Уровень выхода EQ после обоих срезов с шагом 1 дБ." } },
         { "band", { "Selects the EQ band for the FREQ, GAIN and Q knobs.", "Выбирает полосу эквалайзера для ручек FREQ, GAIN и Q." } },
         { "tgt0", { "Edit four bands for both channels. Mid and Side settings stay active.", "Четыре полосы для обоих каналов. Настройки Mid и Side продолжают действовать." } },
         { "tgt1", { "Edit the four Mid bands for the sum of the channels.", "Четыре полосы Mid обрабатывают только сумму каналов." } },
@@ -91,11 +91,11 @@ const std::map<juce::String, Text>& table()
         // ---- Bus Limiter
         { "lim_gain", { "Input gain. More gain = louder and more limiting.", "Входное усиление. Больше = громче и сильнее лимитирование." } },
         { "lim_clip", { "Rounds the peaks before the limiter.", "Скругляет пики перед лимитером." } },
-        { "lim_ceiling", { "Limiter ceiling. LIVE can exceed it between samples.", "Потолок лимитера. В LIVE межсэмпловые пики могут быть выше." } },
+        { "lim_ceiling", { "Ceiling from −12 to 0 dB in 0.10 dB steps. LIVE can exceed it between samples.", "Потолок от −12 до 0 дБ с шагом 0,10 дБ. В LIVE межсэмпловые пики могут быть выше." } },
         { "lim_release", { "Base release time.", "Базовое время восстановления." } },
         { "lim_adapt", { "Slower release on long gain reduction. Prevents low-end distortion.",
                          "Медленнее восстановление при долгом сжатии. Предотвращает искажения низа." } },
-        { "lim_out", { "Output level after the limiter.", "Выходной уровень после лимитера." } },
+        { "lim_out", { "Output after limiting from −12 to 0 dB in 0.10 dB steps.", "Выход после лимитера от −12 до 0 дБ с шагом 0,10 дБ." } },
         { "look0", { "Disables limiter lookahead for live play.", "Отключает упреждение лимитера для игры вживую." } },
         { "look1", { "Adds 1.5 ms of lookahead for peak control.", "Упреждение 1,5 мс для контроля пиков." } },
         { "look2", { "Adds 5 ms of lookahead for mixing.", "Упреждение 5 мс для сведения." } },
@@ -107,14 +107,14 @@ const std::map<juce::String, Text>& table()
         { "limmeters", { "Input level, gain reduction, output level.", "Входной уровень, снижение усиления, выходной уровень." } },
 
         // ---- Auto-Gain
-        { "ag_speed", { "Time to follow a loudness change.", "Время, за которое усиление догоняет изменение громкости." } },
+        { "ag_speed", { "Seconds of active audio for one measurement.", "Длительность замера в секундах. Паузы не учитываются." } },
         { "ag_range", { "Maximum gain correction (up and down).", "Максимальная коррекция усиления (вверх и вниз)." } },
         { "ag_trim", { "Offset after the matching. 0 dB adds no offset.", "Сдвиг после выравнивания. 0 дБ — без смещения." } },
         { "lufs", { "Measures the loudness as the ear hears it (K-weighting). Best for matching by ear.",
                     "Измеряет громкость так, как слышит ухо (K-взвешивание). Лучше всего для выравнивания на слух." } },
         { "rms", { "Measures signal energy without frequency weighting.", "Измеряет энергию сигнала без частотного взвешивания." } },
-        { "hold", { "Freezes the current gain. Then you hear the real level change of the knobs.",
-                    "Замораживает текущее усиление. Тогда слышно настоящее изменение уровня от ручек." } },
+        { "ag_auto", { "Measure once and lock the correction. Resets TRIM. Press again to remeasure.",
+                       "Один замер с фиксацией поправки. Сбрасывает TRIM. Нажмите снова для нового замера." } },
         { "agmeter", { "Gain correction. Left reduces gain. Right increases gain.", "Коррекция усиления. Влево — тише, вправо — громче." } },
 
         // ---- Common and header

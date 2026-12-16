@@ -130,8 +130,8 @@ void ModulePanel::paint (juce::Graphics& g)
 EqPanel::EqPanel (juce::AudioProcessorValueTreeState& s, std::function<double()> sampleRate)
     : ModulePanel (s, "eq", "Bus EQ", "", "eq_on", true),
       display (s, std::move (sampleRate)),
-      freq (s, params::bandId (0, "freq"), "FREQ"), gain (s, params::bandId (0, "gain"), "GAIN x10"), q (s, params::bandId (0, "q"), "Q x10"),
-      hp (s, "eq_hp", "LOW CUT"), lp (s, "eq_lp", "HIGH CUT"), out (s, "eq_out", "TRIM x10")
+      freq (s, params::bandId (0, "freq"), "FREQ"), gain (s, params::bandId (0, "gain"), "GAIN"), q (s, params::bandId (0, "q"), "Q x10"),
+      hp (s, "eq_hp", "LOW CUT"), lp (s, "eq_lp", "HIGH CUT"), out (s, "eq_out", "TRIM")
 {
     for (juce::Component* c : { (juce::Component*) &display, (juce::Component*) &bandSel, (juce::Component*) &target,
                                 (juce::Component*) &phase, (juce::Component*) &os, (juce::Component*) &slope, (juce::Component*) &freq, (juce::Component*) &gain,
@@ -586,11 +586,22 @@ AutoGainPanel::AutoGainPanel (juce::AudioProcessorValueTreeState& s, pg::AutoGai
     for (auto* k : { &speed, &range, &trim })
         addBody (*k);
     addBody (detect);
-    addBody (hold);
+    addAndMakeVisible (autoButton);
     detect.bind (s, "ag_detect");
     detect.setHints ({ "lufs", "rms" });
-    holdAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (s, "ag_hold", hold);
-    setHint (hold, "hold", "HOLD");
+    autoButton.setClickingTogglesState (false);
+    autoButton.onClick = [this] {
+        auto set = [this] (const char* id, float value) {
+            auto* p = apvts.getParameter (id);
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (value));
+            p->endChangeGesture();
+        };
+        set ("ag_on", 1.0f);
+        set ("ag_trim", 0.0f);
+        ag.requestMatch();
+    };
+    setHint (autoButton, "ag_auto", "AUTO");
     setHint (meter, "agmeter", "GAIN");
 }
 
@@ -598,6 +609,7 @@ void AutoGainPanel::refresh()
 {
     ModulePanel::refresh();
     const bool on = apvts.getRawParameterValue ("ag_on")->load() > 0.5f;
+    autoButton.setToggleState (ag.measuring(), juce::dontSendNotification);
     const float g = on ? ag.gainDb.load() : 0.0f;
     const float in = ag.inLevel.load(), out = ag.outLevel.load();
     meter.setValue (g, juce::jmax (6.0f, apvts.getRawParameterValue ("ag_range")->load()));
@@ -613,12 +625,12 @@ void AutoGainPanel::refresh()
 void AutoGainPanel::layoutBody (juce::Rectangle<int> b)
 {
     detect.setZ (z);
-    hold.setZ (z);
+    autoButton.setZ (z);
     const int gap = juce::roundToInt (4*z);
     const int w = b.getWidth()/3;
     auto bottom = b.removeFromBottom (detect.preferredHeight());
     detect.setBounds (bottom.removeFromLeft (w*2).reduced (gap, 0));
-    hold.setBounds (bottom.reduced (gap, 0));
+    autoButton.setBounds (bottom.reduced (gap, 0));
     b.removeFromBottom (gap);
     const float d = juce::jlimit (30.f, 44.f, b.getHeight()/z-82.f)*z;
     int i = 0;

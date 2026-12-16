@@ -128,7 +128,7 @@ void EqDisplay::paint (juce::Graphics& g)
         auto& band = cfg.bands[(size_t) b];
         band.freq = value (params::bandId (bank*4+b, "freq"));
         band.gainDb = value (params::bandId (bank*4+b, "gain"));
-        band.q = value (params::bandId (bank*4+b, "q"));
+        band.q = 0.1 * value (params::bandId (bank*4+b, "q"));
         band.type = b == 0 ? EqBandType::LowShelf : b == 3 ? EqBandType::HighShelf : EqBandType::Bell;
     }
     EqResponse response;
@@ -242,9 +242,9 @@ void EqDisplay::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     if (b < 0) b = selected;
     if (auto* p = param (params::bandId (bank*4+b, "q")))
     {
-        const float q = value (params::bandId (bank*4+b, "q")) + (w.deltaY > 0 ? 0.1f : -0.1f);
+        const float q = value (params::bandId (bank*4+b, "q")) + (w.deltaY > 0 ? 1.0f : -1.0f);
         p->beginChangeGesture();
-        p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (0.4f, 1.5f, q)));
+        p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (4.0f, 15.0f, q)));
         p->endChangeGesture();
     }
 }

@@ -34,6 +34,6 @@ private:
     std::atomic<float> *pPan, *pSpread;
     std::atomic<float> *lActive, *lTone, *lBits, *lRate, *lNoise, *lWobble, *lDrive, *lMix, *lNoiseGate;
     std::atomic<float> *limGain, *limClip, *limCeil, *limRel, *limAdapt, *limOut, *limLook, *limOs;
-    std::atomic<float> *agSpeed, *agRange, *agTrim, *agDetect, *agHold;
+    std::atomic<float> *agSpeed, *agRange, *agTrim, *agDetect;
 };
 } // namespace pg::params
